@@ -1,6 +1,7 @@
 // GoEat ZMA — dãy viên chọn ca trong thẻ ngày. Port ShiftTabs của spartronics:
 // chip rời, ca đang xem là viên xanh đặc; chấm = đã có suất, ổ khoá đỏ = hết
 // hạn đổi (hai dấu độc lập, không loại trừ nhau). Ẩn khi chỉ có một ca.
+// Luôn một hàng: 4 ca vừa 390px; nhiều hơn thì cuộn ngang, không xuống dòng.
 import { I } from "@/components/icons";
 import type { WeeklyDay, WeeklyShift } from "@/api/types";
 import { cutoffText } from "@/lib/date-vn";
@@ -18,7 +19,7 @@ export function ShiftChips({
 }) {
   if (shifts.length < 2) return null;
   return (
-    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+    <div className="ge-shiftrow" style={{ display: "flex", gap: 6, flexWrap: "nowrap", overflowX: "auto" }}>
       {shifts.map((s) => {
         const on = s.id === active;
         const picked = day.orders[s.id] != null;
@@ -40,6 +41,7 @@ export function ShiftChips({
               font: "inherit",
               fontWeight: 700,
               whiteSpace: "nowrap",
+              flexShrink: 0,
               background: on ? "var(--fd-wd-solid)" : "var(--bg-surface)",
               color: on ? "var(--fd-wd-on-solid)" : "var(--fg-2)",
               border: on ? "1px solid transparent" : "1px solid var(--border-default)",

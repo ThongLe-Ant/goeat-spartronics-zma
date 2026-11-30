@@ -3,6 +3,8 @@
      giữ nguyên biến và giá trị mặc định để vùng an toàn không đổi. */
   --zaui-safe-area-inset-top: env(safe-area-inset-top, 0px);
   --zaui-safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+  /* Hàng capsule Zalo (… ✕) nằm ngay dưới safe-area-top, cao ~44px. Ngoài Zalo = 0. */
+  --capsule-h: 0px;
   --safe-top: var(--zaui-safe-area-inset-top, env(safe-area-inset-top, 30px));
   --safe-bottom: max(
     8px,
@@ -226,8 +228,14 @@ button {
 
 /* Viên chọn ca / viên "Thay đổi" — cỡ điện thoại. */
 .ge-shiftchip {
-  padding: 9px 16px;
+  padding: 9px 12px; /* 16px ➝ 12px để 4 ca (kể cả có ổ khoá) vừa một hàng ở 390px */
   font-size: 13px;
+}
+.ge-shiftrow {
+  scrollbar-width: none;
+}
+.ge-shiftrow::-webkit-scrollbar {
+  display: none;
 }
 .ge-pickbtn {
   min-width: 88px;
@@ -292,4 +300,9 @@ button {
 .ge-dots > * {
   position: relative;
   z-index: 1;
+}
+
+/* Chạy trong Zalo (app.ts gắn class): header màn quản lý nằm dưới hàng capsule. */
+html.in-zalo {
+  --capsule-h: 44px;
 }

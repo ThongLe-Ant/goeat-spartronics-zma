@@ -227,9 +227,6 @@ export function Rating({ value, sold, size = 13 }: { value: number; sold?: numbe
 }
 
 // Screen-level header (custom, sits below status bar)
-/** Bề rộng chừa cho capsule Zalo ở góc trên bên phải (actionBarHidden = true). */
-export const CAPSULE_SAFE_RIGHT = 108;
-
 export function ScreenHeader({
   title,
   onBack,
@@ -246,11 +243,12 @@ export function ScreenHeader({
   return (
     <div
       style={{
-        paddingTop: "calc(var(--safe-top) + 10px)",
+        // Capsule Zalo (… ✕) chiếm hàng trên cùng ➝ đẩy cả header xuống dưới nó,
+        // giữ đủ bề ngang như bản gốc (tiêu đề 1 dòng, nút phải sát mép phải).
+        paddingTop: "calc(var(--safe-top) + var(--capsule-h, 0px) + 10px)",
         paddingBottom: 12,
         paddingLeft: 16,
-        // Chừa vùng capsule Zalo (… ✕) ở góc phải (~88px + lề) để nút bên phải không bị che.
-        paddingRight: CAPSULE_SAFE_RIGHT,
+        paddingRight: 16,
         display: "flex",
         alignItems: "center",
         gap: 12,

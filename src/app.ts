@@ -13,6 +13,9 @@ import "@/css/tailwind.scss";
 // App styles
 import "@/css/app.scss";
 
+// Trong Zalo, capsule (… ✕) đè hàng trên cùng ➝ bật biến --capsule-h cho header.
+if (/Zalo/i.test(navigator.userAgent)) document.documentElement.classList.add("in-zalo");
+
 // Expose app configuration
 import appConfig from "../app-config.json";
 
