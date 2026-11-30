@@ -5,6 +5,9 @@ export const API_BASE: string = (import.meta.env.VITE_API_BASE_URL as string | u
 export const API_MODE: "mock" | "live" = (import.meta.env.VITE_API_MODE as string | undefined) === "live" ? "live" : "mock";
 export const TENANT: string = (import.meta.env.VITE_TENANT as string | undefined) ?? "spartronics";
 
+/** Phát khi người dùng bấm Đăng xuất — AuthGate quay về màn đăng nhập, state xoá cache. */
+export const LOGOUT_EVENT = "goeat:logout";
+
 const TOKEN_KEY = "goeat.zma.token";
 export function getToken(): string | null {
   try {

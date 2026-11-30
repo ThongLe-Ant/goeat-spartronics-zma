@@ -1,9 +1,11 @@
-// GoEat ZMA — cổng đăng nhập. Mock: cho qua ngay. Live: phải có bearer token,
-// không có thì đăng nhập Zalo; BFF báo NEED_LINK thì hỏi mã NV để liên kết.
+// GoEat ZMA — cổng đăng nhập. Mock: cho qua ngay. Live: phải có bearer token.
+// Theo quy định duyệt Zalo Mini App: KHÔNG tự xin số điện thoại khi mở app —
+// hiện nút "Đăng nhập bằng Zalo" để người dùng chủ động bấm. BFF báo NEED_LINK
+// thì hỏi mã NV để liên kết. Đăng xuất thật: quay về màn này, không tự đăng nhập lại.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { authErrorCode, isLive, linkEmployee, loginWithZalo } from "@/api/auth";
 import { UNAUTHORIZED_EVENT } from "@/api/client";
-import { getToken } from "@/api/config";
+import { LOGOUT_EVENT, getToken } from "@/api/config";
 import { Btn, Field } from "./ui";
 import { I } from "./icons";
 
@@ -22,13 +24,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>(() => (!isLive || getToken() ? "ok" : "login"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [code, setCode] = useState("");
 
   const login = useCallback(async () => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
-      await loginWithZalo();
+      if (isLive) await loginWithZalo();
       setPhase("ok");
     } catch (e) {
       const c = authErrorCode(e);
@@ -57,18 +61,25 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     }
   }, [code]);
 
-  // Tự đăng nhập lần đầu; đăng nhập lại khi BFF trả 401 (token hết hạn / thu hồi).
+  // Chỉ nghe 401 (phiên hết hạn) và đăng xuất — KHÔNG tự gọi login().
   useEffect(() => {
-    if (phase === "login" && !busy && !error) login();
-  }, [phase, busy, error, login]);
-  useEffect(() => {
-    if (!isLive) return;
     const onUnauthorized = () => {
+      if (!isLive) return;
       setError(null);
+      setNotice("Phiên đăng nhập đã hết hạn. Bấm đăng nhập lại.");
+      setPhase("login");
+    };
+    const onLogout = () => {
+      setError(null);
+      setNotice("Bạn đã đăng xuất.");
       setPhase("login");
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    window.addEventListener(LOGOUT_EVENT, onLogout);
+    return () => {
+      window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+      window.removeEventListener(LOGOUT_EVENT, onLogout);
+    };
   }, []);
 
   if (phase === "ok") return <>{children}</>;
@@ -95,9 +106,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{phase === "error" ? "Chưa đăng nhập được" : "Đang đăng nhập bằng Zalo…"}</div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{phase === "error" ? "Chưa đăng nhập được" : "Đăng nhập bằng Zalo"}</div>
             <div style={{ fontSize: 13.5, color: phase === "error" ? "var(--fd-lock)" : "var(--fg-3)", marginTop: 4, lineHeight: 1.45 }}>
-              {error ?? "Cho phép chia sẻ số điện thoại để GoEat tìm hồ sơ nhân viên của bạn."}
+              {error ?? notice ?? "Bấm nút bên dưới và cho phép chia sẻ số điện thoại để GoEat tìm hồ sơ nhân viên của bạn."}
             </div>
             <Btn full size="lg" style={{ marginTop: 14 }} disabled={busy} onClick={login} icon={<I.phone size={18} />}>
               {busy ? "Đang xử lý…" : "Đăng nhập bằng Zalo"}

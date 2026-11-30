@@ -5,7 +5,7 @@
 // Nhìn cả ngày mới sửa đúng, nên màn này đọc cả ba ca và ghi cả ba ca bằng một
 // lần PUT, giống hệt hộp thoại /ordering/registrations trên web.
 //
-// HẠN SỬA CỦA NHÂN SỰ ≠ HẠN CHỐT CỦA NHÂN VIÊN: quá 48h chỉ là CẢNH BÁO (bếp đã
+// HẠN SỬA CỦA NHÂN SỰ ≠ HẠN CHỐT CỦA NHÂN VIÊN: quá hạn chốt chỉ là CẢNH BÁO (bếp đã
 // nấu theo số cũ, phải báo bếp), khoá cứng chỉ khi bữa đã xong hoặc đã nhận cơm.
 // Đó là lý do màn này tồn tại tách khỏi "Đặt món hộ".
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -20,7 +20,7 @@ import { sortDishes } from "@/components/ordering/dish-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import { fetchRegistrationBoard, saveRegistrations } from "@/api/hr";
 import { useBootstrap } from "@/state/ordering";
-import { addDays, weekdayVN, ymdVN } from "@/lib/date-vn";
+import { addDays, formatShiftWindow, weekdayVN, ymdVN } from "@/lib/date-vn";
 import type { RegistrationBoard, RegistrationPick, StaffEmployeeHit } from "@/api/types";
 
 /** Cửa sổ ngày nhân sự hay đụng tới: 3 ngày đã qua + hôm nay + 10 ngày tới. */
@@ -135,7 +135,7 @@ function RegistrationsScreen() {
           <>
             <EmployeePicker hint="Tìm theo mã nhân viên cho chắc — trùng tên là chuyện thường." onPick={setTarget} />
             <p style={{ margin: "16px 4px 0", fontSize: 13, lineHeight: 1.55, color: "var(--fg-3)" }}>
-              Dùng khi việc phát sinh <b>sau</b> hạn chốt 48h: điều tăng ca, nghỉ đột xuất, đổi ca. Suất đã nhận cơm hoặc bữa đã xong thì không sửa được nữa.
+              Dùng khi việc phát sinh <b>sau</b> hạn chốt của ca: điều tăng ca, nghỉ đột xuất, đổi ca. Suất đã nhận cơm hoặc bữa đã xong thì không sửa được nữa.
             </p>
           </>
         ) : (
@@ -201,7 +201,7 @@ function RegistrationsScreen() {
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15 }}>{s.name}</div>
                             <div className="tnum" style={{ fontSize: 11.5, color: "var(--fg-3)" }}>
-                              {s.start_time}–{s.end_time}
+                              {formatShiftWindow(s)}
                             </div>
                           </div>
                           {cur && (

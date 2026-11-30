@@ -4,7 +4,7 @@
 // Lần đầu (SĐT chưa có trong HR) BFF trả 404 NEED_LINK ➝ NV nhập mã NV để liên kết.
 import { getAccessToken, getPhoneNumber } from "zmp-sdk/apis";
 import { ApiError, api } from "./client";
-import { API_MODE, clearLocalData, setToken } from "./config";
+import { API_MODE, LOGOUT_EVENT, clearLocalData, setToken } from "./config";
 import type { AuthErrorCode, LoginResult } from "./types";
 
 /** Mã NV để đăng nhập thẳng khi thử live ngoài Zalo (BFF phải bật ZMA_DEV_LOGIN=1). */
@@ -44,7 +44,13 @@ export async function linkEmployee(employeeCode: string): Promise<LoginResult> {
   return finish(await api<LoginResult>("/api/zma/auth/link", { body: { ...creds, employee_code: employeeCode.trim().toUpperCase() } }));
 }
 
+/** Đăng xuất thật: xoá token + dữ liệu cục bộ, báo AuthGate quay về màn đăng nhập. */
 export function logout() {
   setToken(null);
   clearLocalData();
+  try {
+    window.dispatchEvent(new CustomEvent(LOGOUT_EVENT));
+  } catch {
+    /* SSR / test */
+  }
 }

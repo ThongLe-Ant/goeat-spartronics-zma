@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { I } from "@/components/icons";
 import type { WeeklyDay, WeeklyShift } from "@/api/types";
-import { cutoffText, dayKind, weekdayFullVN, ymdVN } from "@/lib/date-vn";
+import { cutoffText, dayKind, formatShiftWindow, weekdayFullVN, ymdVN } from "@/lib/date-vn";
 import { autoDishOf, cellKey, useWeekMenu } from "@/state/ordering";
 import { sortDishes } from "./dish-icon";
 import { DishSlot } from "./dish-slot";
@@ -117,7 +117,7 @@ export function DayCard({
             {shift && (
               <>
                 <I.clock size={11} sw={2.2} style={{ flex: "0 0 auto", color: "var(--fd-accent-ink)" }} />
-                {shift.start_time}–{shift.end_time}
+                {formatShiftWindow(shift)}
               </>
             )}
           </span>

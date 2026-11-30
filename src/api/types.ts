@@ -31,6 +31,8 @@ export interface WeeklyShift {
   cutoff_time: string; // giờ khoá theo lịch VN, "HH:mm"
   cutoff_days: number; // khoá trước bao nhiêu ngày (0 = cùng ngày)
   cutoff_label: string;
+  /** Ca qua đêm (VD: Ca 4 01:30 sáng hôm sau) — đọc từ cấu hình meal_times. */
+  is_overnight?: boolean;
 }
 
 export interface WeeklyDay {
@@ -81,7 +83,7 @@ export interface PickupMeal {
   food_name: string | null;
   entitlement: Entitlement;
   picked_up: boolean;
-  pickup_time: string | null; // ISO
+  pickup_time: string | null; // "HH:mm" (BFF), có nhánh trả ISO — luôn qua formatPickupTime
 }
 export interface PickupCardData {
   date: string;
@@ -122,6 +124,8 @@ export interface Bootstrap {
     deadlineHours: number;
     /** Số ngày tối đa được đăng ký trước. */
     futureHorizonDays: number;
+    /** Capabilities runtime (tuỳ chọn) — hợp với cờ tenant qua resolveFeatures(). */
+    features?: { canteen?: boolean; wallet?: boolean; voucher?: boolean };
   };
   /** Quyền nhân sự quầy/bếp — theo tài khoản web gắn với nhân viên (RBAC). */
   staff: StaffAccess;
@@ -146,7 +150,7 @@ export interface StaffAccess {
   canRegView: boolean;
   /**
    * meal-registrations:update — SỬA đăng ký của người khác theo NGÀY.
-   * Khác `canProxy`: đặt hộ đi đường đặt món thường nên vẫn chịu hạn chốt 48h,
+   * Khác `canProxy`: đặt hộ đi đường đặt món thường nên vẫn chịu hạn chốt (theo cấu hình ca),
    * còn sửa đăng ký là đường của nhân sự — mốc là chính bữa ăn, để xử lý đúng
    * những việc phát sinh SAU hạn chốt (điều tăng ca, nghỉ đột xuất).
    */
@@ -376,7 +380,7 @@ export interface RegistrationShiftState {
   /** Khoá cứng: bữa ăn đã xong, hoặc suất đã nhận cơm. */
   locked: boolean;
   lockReason: string | null;
-  /** Quá hạn chốt 48h của NHÂN VIÊN — nhân sự vẫn sửa được, chỉ phải báo bếp. */
+  /** Quá hạn chốt (theo cấu hình ca) của NHÂN VIÊN — nhân sự vẫn sửa được, chỉ phải báo bếp. */
   overCutoff: boolean;
   cutoffLabel: string | null;
   /** Bếp đã chốt số ca này — thêm một suất là bếp phải nấu thêm thật. */

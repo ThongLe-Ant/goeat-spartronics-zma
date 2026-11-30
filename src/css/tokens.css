@@ -7,11 +7,13 @@
 
 /* -------- Fonts -------- */
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+/* Inter variable (opsz + wght) đã cắt còn Latin + tiếng Việt, wght 400–800,
+   nén woff2: 875KB ➝ ~135KB, hiển thị y hệt bản TTF gốc ở các độ đậm app dùng. */
 @font-face {
   font-family: "Inter";
-  src: url("../fonts/Inter-VariableFont_opsz_wght.ttf") format("truetype-variations"),
-       url("../fonts/Inter-VariableFont_opsz_wght.ttf") format("truetype");
-  font-weight: 100 900;
+  src: url("../fonts/inter-var-subset.woff2") format("woff2-variations"),
+       url("../fonts/inter-var-subset.woff2") format("woff2");
+  font-weight: 400 800;
   font-style: normal;
   font-display: swap;
 }

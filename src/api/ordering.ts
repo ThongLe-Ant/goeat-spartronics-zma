@@ -1,10 +1,16 @@
 // GoEat ZMA — cổng dữ liệu đặt suất ăn. Chuyển giữa mock và BFF theo API_MODE.
+import { lazyMock } from "./lazy-mock";
 import { api } from "./client";
-import { API_MODE } from "./config";
 import type { BatchOrderInput, BatchOrderResult, Bootstrap, OrderHistoryItem, PickupCardData, WeeklyMenuData } from "./types";
-import { mockBatchOrder, mockBootstrap, mockOrderHistory, mockPickupCard, mockWeekMenu } from "./mock/ordering.mock";
 
-const live = API_MODE === "live";
+const live = import.meta.env.VITE_API_MODE === "live";
+// Gắn @__PURE__ để bản live (nhánh mock chết) bỏ luôn cả lời gọi lẫn dynamic import.
+const fromMock = /* @__PURE__ */ lazyMock(() => import("./mock/ordering.mock"));
+const mockBatchOrder = /* @__PURE__ */ fromMock("mockBatchOrder");
+const mockBootstrap = /* @__PURE__ */ fromMock("mockBootstrap");
+const mockOrderHistory = /* @__PURE__ */ fromMock("mockOrderHistory");
+const mockPickupCard = /* @__PURE__ */ fromMock("mockPickupCard");
+const mockWeekMenu = /* @__PURE__ */ fromMock("mockWeekMenu");
 
 export const fetchBootstrap = (): Promise<Bootstrap> => (live ? api<Bootstrap>("/api/zma/bootstrap") : mockBootstrap());
 

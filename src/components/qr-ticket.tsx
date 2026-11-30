@@ -4,7 +4,7 @@
 import { I } from "./icons";
 import { QRCode } from "./qr-code";
 import type { PickupCardData, PickupMeal } from "@/api/types";
-import { dayMonth, hmVN, weekdayFullVN } from "@/lib/date-vn";
+import { dayMonth, formatPickupTime, hmVN, weekdayFullVN } from "@/lib/date-vn";
 
 type MealState = "done" | "open" | "soon" | "closed";
 function mealState(m: PickupMeal, now: string): MealState {
@@ -14,7 +14,7 @@ function mealState(m: PickupMeal, now: string): MealState {
   return "open";
 }
 const STATE_LOOK: Record<MealState, { bg: string; fg: string; text: (m: PickupMeal) => string }> = {
-  done: { bg: "var(--success-50)", fg: "var(--success-700)", text: (m) => `Đã nhận${m.pickup_time ? " " + hmVN(new Date(m.pickup_time)) : ""}` },
+  done: { bg: "var(--success-50)", fg: "var(--success-700)", text: (m) => `Đã nhận${formatPickupTime(m.pickup_time) ? " " + formatPickupTime(m.pickup_time) : ""}` },
   open: { bg: "var(--fd-wd-track)", fg: "var(--fd-wd-deep)", text: () => "Đang phát" },
   soon: { bg: "var(--fd-wd-slot)", fg: "var(--fg-3)", text: (m) => `Mở từ ${m.open_from}` },
   closed: { bg: "color-mix(in srgb, var(--fd-lock) 8%, var(--bg-surface))", fg: "var(--fd-lock)", text: () => "Hết giờ phát" },

@@ -1,6 +1,6 @@
 // GoEat ZMA — mock adapter cho tenant spartronics.
 // Sinh dữ liệu ĐÚNG hình WeeklyMenuData của server (combo/thay thế/chay,
-// khoá 48h, nhãn suất main/ot/none) và giữ đơn trong localStorage để
+// hạn chốt đọc từ lock_minutes_before_start của từng ca, nhãn suất main/ot/none) và giữ đơn trong localStorage để
 // reload không mất. Không có giá — spartronics không hiện giá cho công nhân.
 import type {
   BatchOrderInput,
@@ -14,10 +14,12 @@ import type {
   WeeklyMenuData,
   WeeklyShift,
 } from "../types";
-import { addDays, dayKind, hmToMin, mondayOf, weekdayIndex, ymdVN } from "@/lib/date-vn";
+import { addDays, dayKind, formatShiftWindow, hmToMin, hmVN, mondayOf, weekdayIndex, ymdVN } from "@/lib/date-vn";
 import { isLockedAt, lockClock, lockLeadDays } from "@/lib/ordering-lock";
+import { ACTIVE_TENANT } from "@/tenants";
 
-export const DEADLINE_HOURS = 48;
+/** Hạn chốt mặc định của tenant (spartronics 24h) — chỉ dùng khi ca không có lock riêng. */
+export const DEADLINE_HOURS = ACTIVE_TENANT.defaultDeadlineHours;
 const PICKUP_MINUTES = 15;
 const FUTURE_HORIZON_DAYS = 14;
 
@@ -33,19 +35,23 @@ export const MOCK_EMPLOYEE = {
 };
 
 // Bữa trong DB ("Bữa trưa") ➝ tên ca nhà máy quen gọi ("Ca 1"), như SHIFT_MAP.
+// Hạn chốt lấy từ `lock_minutes_before_start` của từng ca (spartronics: 1440 = 24h).
+// Ca 4 ăn rạng sáng hôm sau của ngày làm việc (`is_overnight`) ➝ hiển thị "(+1)".
 export const MEAL_TIMES = [
-  { id: 1, name: "Ca 1", start_time: "11:30", end_time: "12:30", lock_minutes_before_start: 0 },
-  { id: 2, name: "Ca 2", start_time: "17:30", end_time: "18:30", lock_minutes_before_start: 0 },
-  { id: 3, name: "Ca 3", start_time: "23:00", end_time: "23:45", lock_minutes_before_start: 0 },
+  { id: 1, name: "Ca 1", start_time: "11:30", end_time: "12:30", lock_minutes_before_start: 1440, is_overnight: false },
+  { id: 2, name: "Ca 2", start_time: "17:30", end_time: "18:30", lock_minutes_before_start: 1440, is_overnight: false },
+  { id: 3, name: "Ca 3", start_time: "23:00", end_time: "23:45", lock_minutes_before_start: 1440, is_overnight: false },
+  { id: 4, name: "Ca 4", start_time: "01:30", end_time: "02:30", lock_minutes_before_start: 1440, is_overnight: true },
 ];
 
 /** Ca nào NV này có tên trong danh sách nhà máy: Ca 1 = ca chính, Ca 2 = tăng ca. */
-const ROSTER: Record<number, Entitlement> = { 1: "main", 2: "ot", 3: "none" };
+const ROSTER: Record<number, Entitlement> = { 1: "main", 2: "ot", 3: "none", 4: "none" };
 
 export const SHIFTS: WeeklyShift[] = MEAL_TIMES.map((mt) => {
   const cutoff_time = lockClock(DEADLINE_HOURS, mt);
   const cutoff_days = lockLeadDays(DEADLINE_HOURS, mt);
-  return { id: mt.id, name: mt.name, start_time: mt.start_time, end_time: mt.end_time, cutoff_time, cutoff_days, cutoff_label: `${DEADLINE_HOURS} tiếng trước giờ ăn` };
+  const lockHours = Math.round((mt.lock_minutes_before_start || DEADLINE_HOURS * 60) / 60);
+  return { id: mt.id, name: mt.name, start_time: mt.start_time, end_time: mt.end_time, cutoff_time, cutoff_days, cutoff_label: `${lockHours} tiếng trước giờ ăn`, is_overnight: mt.is_overnight };
 });
 
 // Thực đơn xoay theo thứ. Mỗi ngày: 2 combo mặn + 1 món thay thế + 1 chay.
@@ -128,8 +134,8 @@ function seed(): Record<string, StoredOrder> {
     const d = addDays(mon, i);
     if (d >= today || dayKind(d) === "sun") continue;
     const wd = weekdayIndex(d);
-    out[key(d, 1)] = { menu_line_id: lineId(wd, 1, wd % 2 ? 1 : 2), entitlement: "main", picked_up: wd !== 3, pickup_time: wd !== 3 ? `${d}T11:4${wd}:00+07:00` : null };
-    if (wd === 2 || wd === 4) out[key(d, 2)] = { menu_line_id: lineId(wd, 2, 3), entitlement: "ot", picked_up: true, pickup_time: `${d}T17:38:00+07:00` };
+    out[key(d, 1)] = { menu_line_id: lineId(wd, 1, wd % 2 ? 1 : 2), entitlement: "main", picked_up: wd !== 3, pickup_time: wd !== 3 ? `11:4${wd}` : null };
+    if (wd === 2 || wd === 4) out[key(d, 2)] = { menu_line_id: lineId(wd, 2, 3), entitlement: "ot", picked_up: true, pickup_time: "17:38" };
   }
   return out;
 }
@@ -215,7 +221,7 @@ export async function mockBatchOrder(input: BatchOrderInput, employeeId: number 
   return { message: "Đã lưu", noPortion };
 }
 
-const serveWindow = (mt: (typeof MEAL_TIMES)[number]) => `${mt.start_time}–${mt.end_time}`;
+const serveWindow = (mt: (typeof MEAL_TIMES)[number]) => formatShiftWindow(mt);
 /** Suất NV nhận nếu không chọn — cùng quy tắc với autoDishOf() ở state/ordering.ts. */
 const autoDish = (dishes: OrderingFoodItem[]) => (dishes.length === 0 ? null : dishes.find((d) => d.isDefault) ?? dishes[0]);
 
@@ -283,7 +289,7 @@ export function mockMarkPickedUp(date: string, shiftId: number) {
   const o = orders[key(date, shiftId)];
   if (o) {
     o.picked_up = true;
-    o.pickup_time = new Date().toISOString();
+    o.pickup_time = hmVN();
     save();
   }
 }

@@ -57,7 +57,7 @@ async function employeeOf(employeeId: number): Promise<RegistrationBoard["employ
 /**
  * Vì sao ca này sửa được / không sửa được.
  *
- * HẠN SỬA CỦA NHÂN SỰ ≠ HẠN CHỐT CỦA NHÂN VIÊN (cùng luật với web): quá 48h chỉ
+ * HẠN SỬA CỦA NHÂN SỰ ≠ HẠN CHỐT CỦA NHÂN VIÊN (cùng luật với web): quá hạn chốt chỉ
  * là CẢNH BÁO (`overCutoff`, bếp đã nấu theo số cũ), còn khoá cứng chỉ khi bữa
  * ăn đã xong hoặc suất đã nhận cơm — sửa lúc đó là sửa lịch sử.
  */

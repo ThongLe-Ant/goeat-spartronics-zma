@@ -10,7 +10,7 @@ import { I } from "@/components/icons";
 import { DayCard } from "@/components/ordering/day-card";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import { dayKind, weekdayVN, weekRangeLabel, ymdVN } from "@/lib/date-vn";
-import { countPortions, hasOpenCell, useWeekMenu } from "@/state/ordering";
+import { countPortions, firstOpenDate, hasOpenCell, useWeekMenu } from "@/state/ordering";
 
 type WeekTab = "this" | "next";
 
@@ -43,11 +43,11 @@ export default function WeeklyPage() {
   // Tự động chọn ngày phù hợp khi chuyển tab hoặc tải dữ liệu
   useEffect(() => {
     if (days.length === 0) return;
-    const today = ymdVN();
-    const hasToday = days.find((d) => d.date === today);
-    const firstOpen = days.find((d) => !data?.shifts.every((s) => isCellLocked(d, s.id)));
     if (!days.some((d) => d.date === activeDate)) {
-      setActiveDate(hasToday ? today : (firstOpen?.date ?? days[0].date));
+      // Mở thẳng ngày đầu tiên còn đặt được — không bắt NV nhìn ngày đã khoá.
+      const open = data ? firstOpenDate(days, data.shifts, isCellLocked) : null;
+      const today = ymdVN();
+      setActiveDate(open ?? (days.some((d) => d.date === today) ? today : days[0].date));
     }
   }, [days, tab, data, activeDate, isCellLocked]);
 

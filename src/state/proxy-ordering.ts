@@ -9,7 +9,7 @@
 //
 // Luật đặt món thì KHÔNG chép lại: mọi lần chạm vẫn đi qua BFF
 // `/api/zma/staff/proxy-order` ➝ `batchPlaceOrUpdateOrders` như nhân viên tự
-// đặt, nên hạn chốt 48h, chân trời đăng ký, trần 2 suất/ngày đều do server nói.
+// đặt, nên hạn chốt (theo cấu hình ca), chân trời đăng ký, trần 2 suất/ngày đều do server nói.
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { fetchProxyWeekMenu, proxyBatchOrder } from "@/api/hr";

@@ -6,12 +6,14 @@ import { fileURLToPath } from "node:url";
 // https://vitejs.dev/config/
 export default () => {
   return defineConfig({
-    root: "./src",
+    root: ".",
     base: "",
     plugins: [zaloMiniApp(), react()],
     build: {
+      outDir: "www",
       assetsInlineLimit: 0,
       target: "es2015",
+      cssTarget: ["es2015", "safari13.1"],
     },
     resolve: {
       alias: {

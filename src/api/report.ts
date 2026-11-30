@@ -5,12 +5,14 @@
 // với nhà máy — nên quyền cũng khác (`report:view`, không phải `pickup:view`).
 //
 // KHÔNG có hàm xuất Excel: `report:export` giữ trên web.
+import { lazyMock } from "./lazy-mock";
 import { api } from "./client";
-import { API_MODE } from "./config";
 import type { MealDayReport } from "./types";
-import { mockMealDayReport } from "./mock/report.mock";
 
-const live = API_MODE === "live";
+const live = import.meta.env.VITE_API_MODE === "live";
+// Gắn @__PURE__ để bản live (nhánh mock chết) bỏ luôn cả lời gọi lẫn dynamic import.
+const fromMock = /* @__PURE__ */ lazyMock(() => import("./mock/report.mock"));
+const mockMealDayReport = /* @__PURE__ */ fromMock("mockMealDayReport");
 
 export const fetchMealDayReport = (date: string): Promise<MealDayReport> =>
   live

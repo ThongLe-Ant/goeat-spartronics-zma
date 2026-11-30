@@ -1,9 +1,27 @@
 :root {
+  /* Trước đây lấy từ zmp-ui/zaui.min.css (đã bỏ vì app không dùng component zaui):
+     giữ nguyên biến và giá trị mặc định để vùng an toàn không đổi. */
+  --zaui-safe-area-inset-top: env(safe-area-inset-top, 0px);
+  --zaui-safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: var(--zaui-safe-area-inset-top, env(safe-area-inset-top, 30px));
   --safe-bottom: max(
     8px,
     var(--zaui-safe-area-inset-bottom, env(safe-area-inset-bottom, 30px))
   );
+}
+
+/* Nền tảng từ zaui.min.css (html/body) — giữ để bố cục cuộn y hệt bản gốc. */
+html {
+  overflow: hidden;
+  position: relative;
+}
+body {
+  overflow: auto;
+  position: relative;
+  padding: 0;
+  width: 100%;
+  -webkit-text-size-adjust: 100%;
+  font-weight: 400;
 }
 
 html,

@@ -31,6 +31,7 @@ const BASE: Record<number, number[]> = {
   1: [96, 74, 22, 18],
   2: [41, 33, 9, 7],
   3: [12, 9, 3, 2],
+  4: [6, 4, 2, 1], // Ca 4 qua đêm — ít người nhất.
 };
 
 /** Nhiễu ổn định theo ngày: cùng một ngày luôn ra cùng một con số. */
@@ -147,7 +148,7 @@ export async function mockMealDayReport(date: string): Promise<MealDayReport> {
     return {
       meal_time_id: mt.id,
       meal_time_name: mt.name,
-      serve_window: `${mt.start_time} – ${mt.end_time}`,
+      serve_window: `${mt.start_time} – ${mt.end_time}${mt.is_overnight ? " (+1)" : ""}`,
       cook_lock_clock: hm(startMin(mt) - COOK_LOCK_MINUTES),
       cook_locked: cookLocked,
       roster_pushed: rosterPushed,

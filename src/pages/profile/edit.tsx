@@ -1,8 +1,7 @@
 // GoEat ZMA — Thông tin cá nhân (chỉ xem: hồ sơ do HR nhà máy quản lý,
 // liên kết Zalo là thứ duy nhất NV tự làm).
 import { useNavigate } from "react-router-dom";
-import toast from "react-hot-toast";
-import { AppImg, Btn, Field, ScreenHeader } from "@/components/ui";
+import { AppImg, Field, ScreenHeader } from "@/components/ui";
 import { I } from "@/components/icons";
 import { useBootstrap } from "@/state/ordering";
 
@@ -27,11 +26,6 @@ export default function EditProfilePage() {
         <div style={{ fontSize: 12.5, color: "var(--fg-4)", lineHeight: 1.5, marginTop: 4 }}>
           Sai thông tin? Báo HR để cập nhật trên hệ thống nhà máy — app sẽ tự đồng bộ.
         </div>
-      </div>
-      <div style={{ padding: "14px 18px 22px", borderTop: "1px solid var(--border-subtle)", background: "var(--bg-surface)" }}>
-        <Btn full size="lg" variant="soft" icon={<I.phone size={18} />} onClick={() => toast("Liên kết lại số Zalo — cần BFF /api/zma/auth")}>
-          Liên kết lại số Zalo
-        </Btn>
       </div>
     </div>
   );

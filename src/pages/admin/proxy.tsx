@@ -1,7 +1,7 @@
 // GoEat ZMA — ĐẶT MÓN HỘ (nhân sự đặt cả tuần thay nhân viên).
 //
 // Đây là đường "đặt món thường", chỉ khác ở chỗ người bấm không phải người ăn:
-// mọi cú chạm vẫn qua `batchPlaceOrUpdateOrders` nên HẠN CHỐT 48h của nhân viên
+// mọi cú chạm vẫn qua `batchPlaceOrUpdateOrders` nên HẠN CHỐT (theo cấu hình ca) của nhân viên
 // vẫn giữ nguyên. Việc phát sinh SAU hạn chốt (điều tăng ca, nghỉ đột xuất) là
 // việc của màn "Sửa đăng ký" — cố ý tách, không gộp.
 import { useEffect, useMemo, useState } from "react";
@@ -78,7 +78,7 @@ function ProxyScreen() {
           <>
             <EmployeePicker hint="Tìm theo mã nhân viên cho chắc — trùng tên là chuyện thường." onPick={setTarget} />
             <p style={{ margin: "16px 4px 0", fontSize: 13, lineHeight: 1.55, color: "var(--fg-3)" }}>
-              Đặt hộ đi đúng đường nhân viên tự đặt, nên vẫn theo <b>hạn chốt 48h</b>. Nếu ca đã quá hạn mà vẫn phải thêm/bỏ suất (điều tăng ca, nghỉ đột xuất) thì dùng <b>Sửa đăng ký</b>.
+              Đặt hộ đi đúng đường nhân viên tự đặt, nên vẫn theo <b>hạn chốt của từng ca</b>. Nếu ca đã quá hạn mà vẫn phải thêm/bỏ suất (điều tăng ca, nghỉ đột xuất) thì dùng <b>Sửa đăng ký</b>.
             </p>
           </>
         ) : (

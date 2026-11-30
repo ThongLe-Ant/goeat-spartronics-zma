@@ -11,7 +11,7 @@ import { DishSlot } from "@/components/ordering/dish-slot";
 import { ShiftChips } from "@/components/ordering/shift-chips";
 import { sortDishes } from "@/components/ordering/dish-icon";
 import type { OrderingFoodItem, WeeklyDay, WeeklyShift } from "@/api/types";
-import { cutoffText, dayKind, weekdayFullVN, ymdVN } from "@/lib/date-vn";
+import { cutoffText, dayKind, formatShiftWindow, weekdayFullVN, ymdVN } from "@/lib/date-vn";
 import { autoDishOf, cellKey } from "@/state/ordering";
 
 const DAY_INK = { weekday: "var(--fd-wd-ink)", sat: "var(--fd-sat-ink)", sun: "var(--fd-sun-ink)" } as const;
@@ -80,7 +80,7 @@ export function ProxyDayCard({
             {shift && (
               <>
                 <I.clock size={11} sw={2.2} style={{ flex: "0 0 auto", color: "var(--fd-accent-ink)" }} />
-                {shift.start_time}–{shift.end_time}
+                {formatShiftWindow(shift)}
               </>
             )}
           </span>

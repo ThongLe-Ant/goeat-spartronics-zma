@@ -5,6 +5,7 @@ import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect } from "react";
 import toast from "react-hot-toast";
 import { batchOrder, fetchBootstrap, fetchWeekMenu } from "@/api/ordering";
+import { LOGOUT_EVENT } from "@/api/config";
 import type { Bootstrap, OrderingFoodItem, WeeklyDay, WeeklyMenuData, WeeklyShift } from "@/api/types";
 import { addDays } from "@/lib/date-vn";
 
@@ -42,8 +43,30 @@ function patchDay(data: WeeklyMenuData, date: string, fn: (d: WeeklyDay) => Week
   return { ...data, thisWeek: map(data.thisWeek), nextWeek: map(data.nextWeek) };
 }
 
+/** Ngày đầu tiên còn ít nhất 1 ca có thực đơn và chưa khoá. */
+export function firstOpenDate(
+  days: WeeklyDay[],
+  shifts: WeeklyShift[],
+  isCellLocked: (day: WeeklyDay, shiftId: number) => boolean,
+): string | null {
+  const found = days.find((d) => shifts.some((s) => (d.menus[s.id]?.length ?? 0) > 0 && !isCellLocked(d, s.id)));
+  return found?.date ?? null;
+}
+
 export function useBootstrap() {
   const [boot, setBoot] = useAtom(bootstrapAtom);
+  const setWeek = useSetAtom(weekMenuAtom);
+  const setStatus = useSetAtom(weekStatusAtom);
+  // Đăng xuất ➝ bỏ dữ liệu của phiên cũ để lần đăng nhập sau tải lại từ đầu.
+  useEffect(() => {
+    const onLogout = () => {
+      setBoot(null);
+      setWeek(null);
+      setStatus("idle");
+    };
+    window.addEventListener(LOGOUT_EVENT, onLogout);
+    return () => window.removeEventListener(LOGOUT_EVENT, onLogout);
+  }, [setBoot, setWeek, setStatus]);
   useEffect(() => {
     if (boot) return;
     let alive = true;

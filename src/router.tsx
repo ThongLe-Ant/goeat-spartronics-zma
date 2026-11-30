@@ -1,21 +1,26 @@
-import { Navigate, createBrowserRouter } from "react-router-dom";
+import { Suspense, lazy, type ReactNode } from "react";
+import { createBrowserRouter } from "react-router-dom";
 import Layout from "@/components/layout";
 
 import HomePage from "@/pages/home";
 import WeeklyPage from "@/pages/weekly";
 import QrTabPage from "@/pages/qr-tab";
-import QrScreenPage from "@/pages/qr-screen";
 import OrdersPage from "@/pages/orders";
 import ProfilePage from "@/pages/profile";
 import EditProfilePage from "@/pages/profile/edit";
 
-import ScanPage from "@/pages/admin/scan";
-import KitchenPage from "@/pages/admin/kitchen";
-import ManualPage from "@/pages/admin/manual";
-import TempCardPage from "@/pages/admin/temp-card";
-import ProxyPage from "@/pages/admin/proxy";
-import RegistrationsPage from "@/pages/admin/registrations";
-import ReportPage from "@/pages/admin/report";
+// Màn quầy / bếp / nhân sự tải lười: nhân viên thường không phải tải chunk admin.
+const ScanPage = lazy(() => import("@/pages/admin/scan"));
+const KitchenPage = lazy(() => import("@/pages/admin/kitchen"));
+const ManualPage = lazy(() => import("@/pages/admin/manual"));
+const TempCardPage = lazy(() => import("@/pages/admin/temp-card"));
+const ProxyPage = lazy(() => import("@/pages/admin/proxy"));
+const RegistrationsPage = lazy(() => import("@/pages/admin/registrations"));
+const ReportPage = lazy(() => import("@/pages/admin/report"));
+
+const Lazy = ({ children }: { children: ReactNode }) => (
+  <Suspense fallback={<div style={{ flex: 1, background: "var(--bg-page)" }} />}>{children}</Suspense>
+);
 
 import NotFound from "@/pages/404";
 
@@ -29,7 +34,6 @@ const router = createBrowserRouter(
         { path: "/", element: <HomePage />, handle: { nav: "emp" } },
         { path: "/weekly", element: <WeeklyPage />, handle: { nav: "emp" } },
         { path: "/qr", element: <QrTabPage />, handle: { nav: "emp" } },
-        { path: "/qr/:day/:shift", element: <QrScreenPage />, handle: { back: true } },
         { path: "/orders", element: <OrdersPage />, handle: { nav: "emp" } },
         { path: "/profile", element: <ProfilePage />, handle: { nav: "emp" } },
         { path: "/profile/edit", element: <EditProfilePage />, handle: { back: true } },
@@ -38,14 +42,13 @@ const router = createBrowserRouter(
         // KHÔNG phải một "chế độ" riêng: đây là màn con mở ra từ dòng menu ở
         // trang Cá nhân (`src/lib/staff-menu.ts`), nên `back: true` — không dock
         // thứ hai, không Trung tâm, không phải vào/ra chế độ nào cả.
-        { path: "/admin", element: <Navigate to="/profile" replace /> },
-        { path: "/admin/scan", element: <ScanPage />, handle: { back: true } },
-        { path: "/admin/kitchen", element: <KitchenPage />, handle: { back: true } },
-        { path: "/admin/manual", element: <ManualPage />, handle: { back: true } },
-        { path: "/admin/temp-card", element: <TempCardPage />, handle: { back: true } },
-        { path: "/admin/proxy", element: <ProxyPage />, handle: { back: true } },
-        { path: "/admin/registrations", element: <RegistrationsPage />, handle: { back: true } },
-        { path: "/admin/report", element: <ReportPage />, handle: { back: true } },
+        { path: "/admin/scan", element: <Lazy><ScanPage /></Lazy>, handle: { back: true } },
+        { path: "/admin/kitchen", element: <Lazy><KitchenPage /></Lazy>, handle: { back: true } },
+        { path: "/admin/manual", element: <Lazy><ManualPage /></Lazy>, handle: { back: true } },
+        { path: "/admin/temp-card", element: <Lazy><TempCardPage /></Lazy>, handle: { back: true } },
+        { path: "/admin/proxy", element: <Lazy><ProxyPage /></Lazy>, handle: { back: true } },
+        { path: "/admin/registrations", element: <Lazy><RegistrationsPage /></Lazy>, handle: { back: true } },
+        { path: "/admin/report", element: <Lazy><ReportPage /></Lazy>, handle: { back: true } },
 
         { path: "*", element: <NotFound /> },
       ],

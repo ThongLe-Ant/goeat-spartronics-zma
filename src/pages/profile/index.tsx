@@ -45,10 +45,7 @@ export default function ProfilePage() {
 
   const account = [
     { icon: "user", label: "Thông tin cá nhân", detail: emp?.employee_code, go: () => navigate("/profile/edit") },
-    { icon: "phone", label: "Số Zalo đã liên kết", detail: emp?.zalo_phone ?? "Chưa liên kết", go: () => toast("Liên kết qua số điện thoại Zalo") },
     { icon: "ticket", label: "Thẻ nhận cơm", detail: emp?.card_number ?? emp?.employee_code, go: () => navigate("/qr") },
-    { icon: "bell", label: "Nhắc trước giờ chốt", go: () => toast("Cài đặt thông báo") },
-    { icon: "info", label: "Trợ giúp", go: () => toast("Liên hệ bếp / HR nhà máy") },
   ];
 
   /** Việc chính — khối đậm DUY NHẤT của cả trang. */
@@ -221,7 +218,6 @@ export default function ProfilePage() {
           onClick={() => {
             logout();
             toast("Đã đăng xuất");
-            if (API_MODE === "live") window.location.reload();
           }}
           style={{ color: "var(--danger-700)" }}
         >

@@ -1,6 +1,6 @@
 // GoEat ZMA — cổng dữ liệu quầy phát / bếp (/api/zma/staff/*).
+import { lazyMock } from "./lazy-mock";
 import { ApiError, api } from "./client";
-import { API_MODE } from "./config";
 import type {
   KitchenBoard,
   ManualDispenseInput,
@@ -14,9 +14,15 @@ import type {
   ScanOutcome,
   ScanServed,
 } from "./types";
-import { mockKitchenBoard, mockManualDispense, mockManualMeta, mockScan, mockSearchEmployees } from "./mock/staff.mock";
 
-const live = API_MODE === "live";
+const live = import.meta.env.VITE_API_MODE === "live";
+// Gắn @__PURE__ để bản live (nhánh mock chết) bỏ luôn cả lời gọi lẫn dynamic import.
+const fromMock = /* @__PURE__ */ lazyMock(() => import("./mock/staff.mock"));
+const mockKitchenBoard = /* @__PURE__ */ fromMock("mockKitchenBoard");
+const mockManualDispense = /* @__PURE__ */ fromMock("mockManualDispense");
+const mockManualMeta = /* @__PURE__ */ fromMock("mockManualMeta");
+const mockScan = /* @__PURE__ */ fromMock("mockScan");
+const mockSearchEmployees = /* @__PURE__ */ fromMock("mockSearchEmployees");
 
 /** Nhận diện trạm quét (một điện thoại = một client) để server gộp lượt quẹt đúp. */
 const CLIENT_KEY = "goeat.zma.client_id";

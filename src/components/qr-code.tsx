@@ -1,5 +1,42 @@
-// GoEat — pseudo-realistic QR code renderer (deterministic from a string, no library).
-// Ported from prototype app/qr.jsx.
+// GoEat ZMA — QR code thật bằng thư viện `qrcode` (ISO/IEC 18004).
+// Render ra SVG <path> sắc nét với vùng yên tĩnh (quiet zone) trắng sạch,
+// không thêm góc trang trí hay hoa văn đè lên mã để máy quét đọc tức thì.
+import { useMemo } from "react";
+import QRCodeLib from "qrcode";
+
+export interface QrMatrix {
+  size: number;
+  modules: Uint8Array;
+}
+
+/** Tạo ma trận bit QR chuẩn từ chuỗi giá trị (dùng chung cho UI và unit test). */
+export function createQrMatrix(value: string): QrMatrix {
+  const payload = value.trim() || "GOEAT";
+  const qr = QRCodeLib.create(payload, { errorCorrectionLevel: "M" });
+  return {
+    size: qr.modules.size,
+    modules: qr.modules.data,
+  };
+}
+
+/** Chuyển ma trận QR thành một SVG path duy nhất (DOM nhẹ, không răng cưa). */
+export function buildQrSvgPath(matrix: QrMatrix): string {
+  const { size, modules } = matrix;
+  const parts: string[] = [];
+  for (let r = 0; r < size; r++) {
+    let c = 0;
+    while (c < size) {
+      if (modules[r * size + c]) {
+        const start = c;
+        while (c < size && modules[r * size + c]) c++;
+        parts.push(`M${start} ${r}h${c - start}v1h-${c - start}z`);
+      } else {
+        c++;
+      }
+    }
+  }
+  return parts.join("");
+}
 
 export function QRCode({
   value = "",
@@ -14,61 +51,22 @@ export function QRCode({
   bg?: string;
   quiet?: number;
 }) {
-  const N = 29; // modules
-  // deterministic PRNG from string
-  let h = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    h ^= value.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  const rand = () => {
-    h ^= h << 13;
-    h ^= h >>> 17;
-    h ^= h << 5;
-    return ((h >>> 0) % 1000) / 1000;
-  };
+  const { viewSize, pathD } = useMemo(() => {
+    const matrix = createQrMatrix(value);
+    return { viewSize: matrix.size + quiet * 2, pathD: buildQrSvgPath(matrix) };
+  }, [value, quiet]);
 
-  const isFinder = (r: number, c: number) => {
-    const inBox = (br: number, bc: number) => r >= br && r < br + 7 && c >= bc && c < bc + 7;
-    return inBox(0, 0) || inBox(0, N - 7) || inBox(N - 7, 0);
-  };
-  const finderOn = (r: number, c: number) => {
-    const local = (br: number, bc: number) => {
-      const rr = r - br,
-        cc = c - bc;
-      if (rr === 0 || rr === 6 || cc === 0 || cc === 6) return true; // outer ring
-      if (rr >= 2 && rr <= 4 && cc >= 2 && cc <= 4) return true; // inner block
-      return false;
-    };
-    if (r < 7 && c < 7) return local(0, 0);
-    if (r < 7 && c >= N - 7) return local(0, N - 7);
-    if (r >= N - 7 && c < 7) return local(N - 7, 0);
-    return false;
-  };
-
-  const cells: JSX.Element[] = [];
-  for (let r = 0; r < N; r++) {
-    for (let c = 0; c < N; c++) {
-      let on: boolean;
-      if (isFinder(r, c)) on = finderOn(r, c);
-      else if (r === 6 || c === 6) on = (r + c) % 2 === 0; // timing lines
-      else on = rand() > 0.52;
-      if (on)
-        cells.push(
-          <rect key={r + "-" + c} x={c} y={r} width={1.02} height={1.02} fill={fg} rx={0.18} />
-        );
-    }
-  }
-  const vb = N + quiet * 2;
   return (
     <svg
+      role="img"
+      aria-label={value ? `Mã QR ${value}` : "Mã QR nhận suất"}
       width={size}
       height={size}
-      viewBox={`${-quiet} ${-quiet} ${vb} ${vb}`}
+      viewBox={`${-quiet} ${-quiet} ${viewSize} ${viewSize}`}
       style={{ display: "block", background: bg, borderRadius: 12 }}
       shapeRendering="crispEdges"
     >
-      {cells}
+      <path d={pathD} fill={fg} />
     </svg>
   );
 }

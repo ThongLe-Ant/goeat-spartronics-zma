@@ -6,8 +6,6 @@ import { RouterProvider } from "react-router-dom";
 // Router
 import router from "@/router";
 
-// ZaUI stylesheet
-import "zmp-ui/zaui.min.css";
 // Design tokens (emerald/gold)
 import "@/css/tokens.css";
 // Tailwind

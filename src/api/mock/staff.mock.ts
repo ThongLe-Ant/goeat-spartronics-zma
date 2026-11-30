@@ -12,14 +12,14 @@ import type {
   ScanServed,
 } from "../types";
 import { MEAL_TIMES, MOCK_EMPLOYEE, dishesFor, effectiveOrder, key, load, save } from "./ordering.mock";
-import { hmToMin, hmVN, weekdayIndex, ymdVN } from "@/lib/date-vn";
+import { formatPickupTime, formatShiftWindow, hmToMin, hmVN, weekdayIndex, ymdVN } from "@/lib/date-vn";
 import { endMin, isServing, nowMinFor, startMin } from "@/lib/shift-window";
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const PICKUP_MINUTES = 15;
 
 type Mt = (typeof MEAL_TIMES)[number];
-const serveWindow = (mt: Mt) => `${mt.start_time}–${mt.end_time}`;
+const serveWindow = (mt: Mt) => formatShiftWindow(mt);
 // Ca có thể vắt qua nửa đêm — để shift-window lo phần cộng 1440.
 const isOpen = (mt: Mt, nowMin: number) => isServing(mt, nowMin, PICKUP_MINUTES);
 
@@ -57,9 +57,9 @@ export async function mockScan(scanValue: string): Promise<ScanOutcome> {
     const details = { employee_code: MOCK_EMPLOYEE.employee_code, employee_name: MOCK_EMPLOYEE.full_name, department: MOCK_EMPLOYEE.department, ...base };
     if (!o || o.entitlement === "none") return { kind: "denied", result: "no_order", message: `Không có suất ${mt.name} hôm nay.`, details, duplicate: false };
     const dish = dishesFor(today, mt.id).find((d) => d.menu_line_id === o.menu_line_id);
-    if (o.picked_up) return { kind: "denied", result: "already_picked", message: `Suất ${mt.name} đã được nhận lúc ${o.pickup_time ? hmVN(new Date(o.pickup_time)) : "—"}.`, details: { ...details, food_name: dish?.name }, duplicate: false };
+    if (o.picked_up) return { kind: "denied", result: "already_picked", message: `Suất ${mt.name} đã được nhận lúc ${formatPickupTime(o.pickup_time) ?? "—"}.`, details: { ...details, food_name: dish?.name }, duplicate: false };
     o.picked_up = true;
-    o.pickup_time = new Date().toISOString();
+    o.pickup_time = hmVN();
     save();
     const data: ScanServed = { employee_name: MOCK_EMPLOYEE.full_name, employee_code: MOCK_EMPLOYEE.employee_code, department: MOCK_EMPLOYEE.department, meal_time_name: mt.name, food_name: dish?.name ?? null, pickup_time: hmVN(), entitlement: o.entitlement };
     return { kind: "served", data, duplicate: false, message: "Xử lý nhận suất ăn thành công" };
@@ -83,7 +83,7 @@ export async function mockKitchenBoard(): Promise<KitchenBoard> {
   const nowMin = hmToMin(hmVN());
   const orders = load();
   // Số suất giả lập ổn định theo (thứ, ca, cột): Ca 1 đông nhất, Ca 3 ít.
-  const BASE: Record<number, number[]> = { 1: [96, 74, 22, 18], 2: [41, 33, 9, 7], 3: [12, 9, 3, 2] };
+  const BASE: Record<number, number[]> = { 1: [96, 74, 22, 18], 2: [41, 33, 9, 7], 3: [12, 9, 3, 2], 4: [6, 4, 2, 1] };
   const shifts: KitchenShift[] = MEAL_TIMES.map((mt) => {
     const dishes = dishesFor(today, mt.id).map((d, i) => {
       const registered = BASE[mt.id][i] + ((wd * 7 + i * 3) % 5);

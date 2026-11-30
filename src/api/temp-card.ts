@@ -3,19 +3,19 @@
 // Ô tra cứu nhân viên ở đây đi đường RIÊNG chứ không dùng `searchStaffEmployees`
 // của nhân sự: người trực quầy thường chỉ có `temp-card-issue:view`, gọi nhầm
 // đường kia sẽ ăn 403 dù họ có đủ quyền làm việc này.
+import { lazyMock } from "./lazy-mock";
 import { api } from "./client";
-import { API_MODE } from "./config";
 import type {
   StaffEmployeeHit,
   TempCardIssueInput,
   TempCardIssueResult,
 } from "./types";
-import {
-  mockIssueTempCard,
-  mockTempCardEmployees,
-} from "./mock/temp-card.mock";
 
-const live = API_MODE === "live";
+const live = import.meta.env.VITE_API_MODE === "live";
+// Gắn @__PURE__ để bản live (nhánh mock chết) bỏ luôn cả lời gọi lẫn dynamic import.
+const fromMock = /* @__PURE__ */ lazyMock(() => import("./mock/temp-card.mock"));
+const mockIssueTempCard = /* @__PURE__ */ fromMock("mockIssueTempCard");
+const mockTempCardEmployees = /* @__PURE__ */ fromMock("mockTempCardEmployees");
 
 /** Tra nhân viên cần cấp thẻ (>= 2 ký tự). */
 export const searchTempCardEmployees = (

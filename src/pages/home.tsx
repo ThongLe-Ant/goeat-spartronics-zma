@@ -16,7 +16,7 @@ import { dishLook, kindLabel, sortDishes } from "@/components/ordering/dish-icon
 import { ShiftChips } from "@/components/ordering/shift-chips";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import type { WeeklyDay, WeeklyShift } from "@/api/types";
-import { cutoffText, dayKind, dayMonth, hmVN, splitDishName, weekdayFullVN, ymdVN } from "@/lib/date-vn";
+import { cutoffText, dayKind, dayMonth, formatPickupTime, formatShiftWindow, hmVN, splitDishName, weekdayFullVN, ymdVN } from "@/lib/date-vn";
 import { usePickupCard } from "@/state/pickup";
 import { autoDishOf, cellKey, useBootstrap, useWeekMenu } from "@/state/ordering";
 
@@ -355,7 +355,7 @@ export default function HomePage() {
                             <span style={{ fontWeight: 700, color: "#0F172A" }}>{shift.name}</span>
                             <span>·</span>
                             <I.clock size={12} sw={2.2} style={{ color: "var(--fd-accent-ink)" }} />
-                            <span>Phát cơm {meal?.serve_window ?? `${shift.start_time}–${shift.end_time}`}</span>
+                            <span>Phát cơm {meal?.serve_window ?? formatShiftWindow(shift)}</span>
                           </>
                         )}
                       </div>
@@ -445,7 +445,7 @@ export default function HomePage() {
                           >
                             <I.checkCircle size={17} sw={2.4} style={{ flexShrink: 0 }} />
                             <span>
-                              Đã nhận cơm lúc <strong className="tnum">{meal?.pickup_time ? hmVN(new Date(meal.pickup_time)) : "hôm nay"}</strong>. Chúc bạn ngon miệng!
+                              Đã nhận cơm lúc <strong className="tnum">{formatPickupTime(meal?.pickup_time) ?? "hôm nay"}</strong>. Chúc bạn ngon miệng!
                             </span>
                           </div>
                         ) : (

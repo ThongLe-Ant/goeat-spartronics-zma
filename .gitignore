@@ -37,3 +37,4 @@ Thumbs.db
 # Production build
 www/
 .playwright-mcp/
+phase1-shots/
