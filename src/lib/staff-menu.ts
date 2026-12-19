@@ -32,11 +32,9 @@ export const STAFF_MENU: StaffMenuItem[] = [
   { group: "counter", need: "canScan", path: "/admin/scan", title: "Quét thẻ phát suất", icon: "scan", hint: "Quét QR / mã thẻ tại quầy" },
   { group: "counter", need: "canTempCard", path: "/admin/temp-card", title: "Cấp thẻ tạm", icon: "ticket", hint: "Cho nhân viên quên thẻ" },
   { group: "counter", need: "canManual", path: "/admin/manual", title: "Phát ngoại lệ", icon: "swap", hint: "Khi không có trong dự trù" },
-  { group: "kitchen", need: "canKitchen", path: "/admin/kitchen", title: "Bảng bếp hôm nay", icon: "bowl", hint: "Dự trù và tiến độ đã phát" },
-  { group: "kitchen", need: "canReport", path: "/admin/report", title: "Báo cáo phát món", icon: "chart", hint: "Đối soát theo từng ngày" },
+  { group: "kitchen", need: "canReport", path: "/admin/report", title: "Báo cáo phát món", icon: "chart", hint: "Đối soát số nấu & phát theo từng ngày" },
+  { group: "hr", need: "canRegView", editNeed: "canRegEdit", path: "/admin/extra-portions", title: "Đăng ký suất ăn", icon: "users", hint: "Số lượng tổng, DS thay thế & Chay, sửa theo NV" },
   { group: "hr", need: "canProxy", path: "/admin/proxy", title: "Đặt món hộ", icon: "calendar", hint: "Đặt cả tuần trước giờ chốt" },
-  { group: "hr", need: "canRegView", editNeed: "canRegEdit", path: "/admin/registrations", title: "Sửa đăng ký ngày", icon: "edit", hint: "Thêm/bỏ suất sau hạn chốt" },
-  { group: "hr", need: "canRegView", editNeed: "canRegEdit", path: "/admin/extra-portions", title: "Suất phát sinh bộ phận", icon: "users", hint: "Khách, CN mới, tăng ca đột xuất" },
 ];
 
 export interface StaffMenuGroup {
@@ -53,6 +51,33 @@ export const staffMenuFor = (staff?: StaffAccess | null): (StaffMenuItem & { rea
   }));
 
 export const hasStaffAccess = (staff?: StaffAccess | null): boolean => staffMenuFor(staff).length > 0;
+
+/**
+ * Lối vào thông minh cho người có quyền vận hành/bếp/quầy:
+ * - 0 quyền ⇒ null (ẩn hoàn toàn với công nhân cơ bản)
+ * - 1 tác vụ ⇒ mở thẳng màn tác vụ đó trong 1 chạm
+ * - Nhiều tác vụ ⇒ mở `/ops` kèm gợi ý tác vụ chính
+ */
+export function staffEntryFor(staff?: StaffAccess | null): {
+  label: string;
+  path: string;
+  icon: keyof typeof I;
+  count: number;
+  pinned?: StaffMenuItem & { readOnly: boolean };
+} | null {
+  const items = staffMenuFor(staff);
+  if (items.length === 0) return null;
+  if (items.length === 1) {
+    return { label: items[0].title, path: items[0].path, icon: items[0].icon, count: 1 };
+  }
+  return {
+    label: "Công việc",
+    path: "/ops",
+    icon: items[0].icon,
+    count: items.length,
+    pinned: items[0],
+  };
+}
 
 export function staffGroupsFor(staff?: StaffAccess | null): StaffMenuGroup[] {
   const all = staffMenuFor(staff);

@@ -72,9 +72,11 @@ export function DishGlyph({ dish, size = 18, muted = false }: { dish: OrderingFo
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 20,
-        color: muted ? "var(--fg-3)" : look.ink,
-        opacity: muted ? 0.75 : 1,
+        width: size + 10,
+        height: size + 10,
+        borderRadius: 9,
+        color: look.ink,
+        background: `color-mix(in srgb, ${look.ink} ${muted ? 9 : 14}%, white)`,
         transition: "color 160ms var(--ease-out), opacity 160ms var(--ease-out)",
       }}
     >

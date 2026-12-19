@@ -27,7 +27,7 @@ export function staffDishTone(name: string, column?: string | null): DishTone {
     name,
     columnName: column ?? null,
     category: null,
-    kind: col.includes("thay thế") ? "substitute" : undefined,
+    kind: col.includes("thay thế") || n.includes("thay thế") ? "substitute" : undefined,
     isVegetarian: veg,
   } as unknown as OrderingFoodItem);
 }

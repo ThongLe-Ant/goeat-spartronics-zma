@@ -5,6 +5,7 @@ import { GreenHeader } from "@/components/green-header";
 import { I } from "@/components/icons";
 import { Btn } from "@/components/ui";
 import { useBootstrap, useWeekMenu } from "@/state/ordering";
+import { useMinuteClock } from "@/hooks";
 import { servingNow } from "@/lib/serving-now";
 import { staffGroupsFor, type StaffGroupKey } from "@/lib/staff-menu";
 
@@ -19,7 +20,8 @@ export default function OpsPage() {
   const boot = useBootstrap();
   const { data: week } = useWeekMenu();
   const groups = staffGroupsFor(boot?.staff);
-  const serving = servingNow(week?.shifts);
+  const now = useMinuteClock();
+  const serving = servingNow(week?.shifts, now);
 
   if (!boot) {
     return <div style={{ padding: 40, textAlign: "center", color: "var(--fg-3)", fontSize: 14 }}>Đang tải…</div>;
@@ -43,12 +45,34 @@ export default function OpsPage() {
   return (
     <div style={{ height: "100%", overflowY: "auto", background: "var(--ge-sage)" }} className="no-scrollbar">
       <GreenHeader pad={4}>
-        <div style={{ paddingRight: 96 }}>
-          <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 20, letterSpacing: "-0.01em", color: "#fff" }}>
-            Nghiệp vụ nhà máy
-          </div>
-          <div style={{ fontSize: 13, fontWeight: 500, color: "var(--ge-on-header)", marginTop: 3 }}>
-            {boot.employee.full_name} · {groups.map((g) => g.label).join(" · ")}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, paddingRight: 96 }}>
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            aria-label="Quay lại"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 10,
+              border: "1px solid rgba(255,255,255,0.28)",
+              background: "rgba(255,255,255,0.14)",
+              color: "#ffffff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              flexShrink: 0,
+            }}
+          >
+            <I.arrowL size={18} />
+          </button>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 19, letterSpacing: "-0.01em", color: "#fff" }}>
+              Nghiệp vụ nhà máy
+            </div>
+            <div style={{ fontSize: 12.5, fontWeight: 500, color: "var(--ge-on-header)", marginTop: 2, lineHeight: 1.4, overflowWrap: "anywhere" }}>
+              {boot.employee.full_name} · {groups.map((g) => g.label).join(" · ")}
+            </div>
           </div>
         </div>
       </GreenHeader>
@@ -63,7 +87,7 @@ export default function OpsPage() {
             <section key={g.key}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
                 <div>
-                  <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5, color: "var(--fg-1)" }}>
+                  <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5, color: accent.fg }}>
                     {g.label}
                   </div>
                   <div style={{ fontSize: 12, color: "var(--fg-3)", marginTop: 1 }}>{g.desc}</div>
@@ -104,7 +128,7 @@ export default function OpsPage() {
                     padding: "16px",
                     borderRadius: 18,
                     border: "none",
-                    background: "var(--fd-wd-solid)",
+                    background: "var(--ge-action)",
                     color: "var(--fd-wd-on-solid)",
                     boxShadow: "0 14px 28px -18px rgba(20, 114, 76, 0.9)",
                     cursor: "pointer",
@@ -121,7 +145,7 @@ export default function OpsPage() {
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: "block", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5 }}>{lead.title}</span>
-                    {lead.hint && <span style={{ display: "block", fontSize: 12.5, opacity: 0.85, marginTop: 2 }}>{lead.hint}</span>}
+                    {lead.hint && <span style={{ display: "block", fontSize: 12.5, opacity: 1, marginTop: 2 }}>{lead.hint}</span>}
                   </span>
                   <I.chevR size={19} style={{ opacity: 0.8, flexShrink: 0 }} />
                 </button>

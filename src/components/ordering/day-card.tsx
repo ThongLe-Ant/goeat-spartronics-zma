@@ -3,6 +3,7 @@
 // viên "Hôm nay" cam đặc, chip ca rời, danh sách món kiểu radio (một khung
 // duy nhất), câu báo ca đã chốt, nút bỏ chọn dưới danh sách.
 // Khác bản web: chạm món là LƯU NGAY (không có bước xác nhận).
+import { BeComMascot } from "@/components/be-com-mascot";
 import { useEffect, useMemo, useState } from "react";
 import { I } from "@/components/icons";
 import type { WeeklyDay, WeeklyShift } from "@/api/types";
@@ -140,7 +141,7 @@ export function DayCard({
                 fontWeight: 700,
                 padding: "3px 8px 3px 6px",
                 borderRadius: 999,
-                background: pickedCount >= 2 ? "var(--gold)" : "var(--fd-wd-solid)",
+                background: pickedCount >= 2 ? "var(--gold-100)" : "var(--fd-wd-solid)",
                 color: pickedCount >= 2 ? "var(--gold-deep)" : "var(--fd-wd-on-solid)",
               }}
             >
@@ -215,7 +216,7 @@ export function DayCard({
             <span style={{ flex: 1, minWidth: 0, fontSize: 11, fontWeight: 600, color: "var(--fg-3)", display: "flex", alignItems: "center", gap: 4 }}>
               {justSaved ? (
                 <span key="saved" className="ge-savednote" style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 700, color: "var(--fd-wd-ink)" }}>
-                  <I.check size={12} sw={2.8} /> Đã lưu lựa chọn
+                  <BeComMascot state="success" size={32} className="-my-1" /> Đã lưu lựa chọn
                 </span>
               ) : !locked && cutoffText(shift) ? (
                 <>

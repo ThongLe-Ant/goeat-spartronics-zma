@@ -5,9 +5,10 @@
 //      tích hợp mini QR đọc tại quầy, CTA đúng ngữ cảnh (không hiện nút nhận cơm khi không có suất)
 //   3. Cảnh báo hạn chốt động (Smart Deadline Alert) — chỉ hiện khi có ca sắp khoá cần đặt
 //   4. Lịch đăng ký các ngày sắp tới — thay thế phần thực đơn hôm nay đã bị khoá
+import { BeComMascot } from "@/components/be-com-mascot";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AppImg } from "@/components/ui";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { GreenHeader, glassTag } from "@/components/green-header";
 import { GoEatMark, I } from "@/components/icons";
 import { QRCode } from "@/components/qr-code";
@@ -15,18 +16,31 @@ import { DishSlot } from "@/components/ordering/dish-slot";
 import { dishLook, kindLabel, sortDishes } from "@/components/ordering/dish-icon";
 import { ShiftChips } from "@/components/ordering/shift-chips";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
-import type { WeeklyDay, WeeklyShift } from "@/api/types";
-import { cutoffText, dayKind, dayMonth, hmVN, splitDishName, weekdayFullVN, ymdVN } from "@/lib/date-vn";
+import type { WeeklyDay, WeeklyShift, ZmaCanteenCatalog, ZmaCanteenItem, ZmaCanteenOrder } from "@/api/types";
+import { getCanteenCatalog, getMyCanteenOrders } from "@/api/canteen";
+import { cutoffText, dayKind, dayMonth, hmToMin, hmVN, splitDishName, weekdayFullVN, weekdayVN, ymdVN } from "@/lib/date-vn";
+import { useMinuteClock } from "@/hooks";
+import { PICKUP_MINUTES } from "@/lib/serving-now";
+import { endMin, openMin } from "@/lib/shift-window";
+import { staffEntryFor } from "@/lib/staff-menu";
 import { usePickupCard } from "@/state/pickup";
 import { autoDishOf, cellKey, useBootstrap, useWeekMenu } from "@/state/ordering";
+
+const employeeTag = { ...glassTag, padding: "5px 7px", fontSize: 11.5, gap: 3 };
 
 export default function HomePage() {
   const navigate = useNavigate();
   const boot = useBootstrap();
   const { data, status, error, reload, toggleDish, clearCell, isCellLocked, saving, savedFlash } = useWeekMenu();
   const card = usePickupCard();
-  const today = ymdVN();
+  const now = useMinuteClock();
+  const today = ymdVN(now);
+  const minute = hmToMin(hmVN(now));
+  const greeting = minute < 300 ? "Xin chào" : minute < 660 ? "Chào buổi sáng" :
+    minute < 840 ? "Chào buổi trưa" : minute < 1080 ? "Chào buổi chiều" : "Chào buổi tối";
   const emp = boot?.employee;
+  const [loadedAvatar, setLoadedAvatar] = useState<string>();
+  const showCompanion = !!loadedAvatar && loadedAvatar === emp?.avatar_url?.trim();
 
   const todayDay = useMemo(() => data?.thisWeek.find((d) => d.isToday) ?? null, [data]);
   const openShifts = useMemo(
@@ -91,6 +105,14 @@ export default function HomePage() {
   const hasPortion = effectiveEnt !== "none" && (isPickedDish || isDefaultPortion || !!meal?.food_name);
   const todayDishName = pickedDish?.name ?? meal?.food_name ?? (hasPortion || !locked ? autoDish?.name ?? null : null);
   const isPickedUp = !!meal?.picked_up;
+  const mascotState = justSaved || isPickedUp ? "success" : "idle";
+  // Vé này thuộc ngày hôm nay, không gán giờ phát của ca đêm hôm qua.
+  const showWindow = hasPortion && !isPickedUp && todayDay?.date === today;
+  const opens = meal ? hmToMin(meal.open_from) : shift ? openMin(shift, PICKUP_MINUTES) : Infinity;
+  const closes = meal ? hmToMin(meal.open_to) : shift ? endMin(shift) : -Infinity;
+  const untilOpen = opens - minute;
+  const serving = showWindow && untilOpen <= 0 && (closes < opens || minute <= closes);
+  const soon = showWindow && untilOpen > 0 && untilOpen <= 30;
 
   // Cảnh báo hạn chốt thông minh: tìm ca sắp khoá gần nhất mà nhân viên chưa chọn món
   const deadlineAlert = useMemo(() => {
@@ -131,19 +153,41 @@ export default function HomePage() {
   }, [data, upcoming]);
 
   const qrScanValue = card.data?.scan_value ?? emp?.card_number ?? emp?.employee_code ?? "";
+  const staffEntry = staffEntryFor(boot?.staff);
+
+  // Dữ liệu Căn-tin nhẹ cho dải GrabFood trên Trang chủ (không chặn màn hình nếu API lỗi)
+  const [canteenCat, setCanteenCat] = useState<ZmaCanteenCatalog | null>(null);
+  const [canteenOrders, setCanteenOrders] = useState<ZmaCanteenOrder[]>([]);
+  useEffect(() => {
+    let alive = true;
+    getCanteenCatalog()
+      .then((c) => alive && setCanteenCat(c))
+      .catch(() => {});
+    getMyCanteenOrders()
+      .then((o) => alive && setCanteenOrders(o))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const activeCanteenOrder = useMemo(
+    () => canteenOrders.find((o) => o.status === "confirmed") ?? null,
+    [canteenOrders],
+  );
+  const featuredCanteenItems = useMemo(
+    () => (canteenCat?.items ?? []).filter((it) => !it.is_sold_out).slice(0, 6),
+    [canteenCat],
+  );
 
   return (
     <div style={{ height: "100%", overflowY: "auto", background: "var(--ge-sage)" }} className="no-scrollbar">
       {/* 1. Chào + Thẻ nhân viên trên header xanh thương hiệu */}
       <GreenHeader tall>
         <div style={{ display: "flex", alignItems: "center", gap: 12, paddingRight: 96 }}>
-          <AppImg
-            src={emp?.avatar_url ?? ""}
-            radius={999}
-            style={{ width: 48, height: 48, flexShrink: 0, border: "2.5px solid rgba(255,255,255,0.9)", boxShadow: "0 2px 8px rgba(0,0,0,0.2)" }}
-          />
+          <ProfileAvatar src={emp?.avatar_url} size={48} state={mascotState} onPhotoLoad={setLoadedAvatar} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ge-on-header)" }}>Xin chào</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ge-on-header)" }}>{greeting}</div>
             <div
               style={{
                 fontFamily: "var(--font-display)",
@@ -161,14 +205,39 @@ export default function HomePage() {
           </div>
         </div>
         {emp && (
-          <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap", paddingRight: 96 }}>
-            <span className="tnum" style={glassTag}>
+          <div style={{ position: "relative", display: "flex", gap: 5, marginTop: 10, alignItems: "center", paddingRight: showCompanion ? 56 : 0 }}>
+            {showCompanion && (
+              <span style={{ position: "absolute", right: -5, bottom: -16, pointerEvents: "none" }}>
+                <BeComMascot size={60} state={mascotState} />
+              </span>
+            )}
+            <span className="tnum" style={employeeTag}>
               {emp.employee_code}
             </span>
             {emp.department && (
-              <span style={{ ...glassTag, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", display: "block" }}>
+              <span style={{ ...employeeTag, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", display: "block" }}>
                 {emp.department}
               </span>
+            )}
+            {staffEntry && (
+              <button
+                type="button"
+                onClick={() => navigate(staffEntry.path)}
+                style={{
+                  ...employeeTag,
+                  flexShrink: 0,
+                  minHeight: 34,
+                  maxWidth: "50%",
+                  background: "var(--ge-cream)",
+                  border: "1px solid rgba(255, 224, 178, 0.48)",
+                  color: "var(--fd-wd-deep)",
+                  cursor: "pointer",
+                  fontWeight: 700,
+                }}
+              >
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{staffEntry.label}</span>
+                <I.chevR size={12} />
+              </button>
             )}
           </div>
         )}
@@ -189,10 +258,13 @@ export default function HomePage() {
             <div
               style={{
                 background: "#ffffff",
-                border: "1px solid rgba(0, 0, 0, 0.06)",
+                border: serving ? "1px solid #57b486" : "1px solid var(--ge-sage-line)",
                 borderRadius: 22,
                 overflow: "hidden",
-                boxShadow: "0 14px 34px -6px rgba(10, 45, 30, 0.18), 0 3px 10px rgba(0, 0, 0, 0.04)",
+                boxShadow: serving
+                  ? "0 0 0 3px var(--fd-wd-halo), var(--ge-shadow-ticket)"
+                  : "0 14px 32px -10px rgba(10, 45, 30, 0.2), var(--shadow-xs)",
+                transition: "box-shadow 240ms ease, border-color 240ms ease",
               }}
             >
               {/* Dải tiêu đề vé — Nền Trắng Sứ cao cấp, viền tinh tế, tương phản tuyệt đối trên nền xanh */}
@@ -212,7 +284,7 @@ export default function HomePage() {
                     <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 13.5, letterSpacing: "0.03em", textTransform: "uppercase", color: "#0F172A" }}>
                       THẺ SUẤT ĂN HÔM NAY
                     </div>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.06em", textTransform: "uppercase", marginTop: 1 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", letterSpacing: "0.06em", textTransform: "uppercase", marginTop: 1 }}>
                       SPARTRONICS VIỆT NAM
                     </div>
                   </div>
@@ -294,6 +366,7 @@ export default function HomePage() {
                             <button
                               key={s.id}
                               type="button"
+                              aria-pressed={on}
                               onClick={() => setActive(s.id)}
                               style={{
                                 display: "inline-flex",
@@ -306,7 +379,7 @@ export default function HomePage() {
                                 fontWeight: 700,
                                 fontSize: 13,
                                 whiteSpace: "nowrap",
-                                background: on ? "linear-gradient(180deg, #0D4D33 0%, #0A3C28 100%)" : "#F8FAFC",
+                                background: on ? "var(--ge-action)" : "#F8FAFC",
                                 color: on ? "#ffffff" : "#475569",
                                 border: on ? "1px solid transparent" : "1px solid #E2E8F0",
                                 boxShadow: on ? "0 2px 8px rgba(10, 60, 40, 0.3)" : "none",
@@ -340,10 +413,10 @@ export default function HomePage() {
                       <div className="tnum" style={{ fontSize: 12, fontWeight: 600, color: "var(--fg-2)", display: "flex", alignItems: "center", gap: 5 }}>
                         {shift && (
                           <>
-                            <span style={{ fontWeight: 700, color: "#0F172A" }}>{shift.name}</span>
+                            <span style={{ fontWeight: 700, color: "#0F172A", whiteSpace: "nowrap" }}>{shift.name}</span>
                             <span>·</span>
                             <I.clock size={12} sw={2.2} style={{ color: "var(--fd-accent-ink)" }} />
-                            <span>Phát cơm {meal?.serve_window ?? `${shift.start_time}–${shift.end_time}`}</span>
+                            <span>{meal?.serve_window ?? `${shift.start_time}–${shift.end_time}`}</span>
                           </>
                         )}
                       </div>
@@ -362,8 +435,8 @@ export default function HomePage() {
                             gap: 12,
                             padding: "12px 14px",
                             borderRadius: 16,
-                            background: isPickedUp ? "var(--ge-done-bg)" : "#F8FAFC",
-                            border: `1px solid ${isPickedUp ? "var(--ge-done-line)" : "#E2E8F0"}`,
+                            background: isPickedUp ? "var(--ge-done-bg)" : "var(--ge-cream)",
+                            border: `1px solid ${isPickedUp ? "var(--ge-done-line)" : "var(--ge-cream-line)"}`,
                           }}
                         >
                           <span
@@ -442,7 +515,7 @@ export default function HomePage() {
                             <div
                               style={{
                                 position: "relative",
-                                margin: "4px -14px 6px",
+                                margin: "2px -15px 4px",
                                 display: "flex",
                                 alignItems: "center",
                               }}
@@ -450,8 +523,8 @@ export default function HomePage() {
                               {/* Khuyết vé tròn bên trái */}
                               <div
                                 style={{
-                                  width: 16,
-                                  height: 16,
+                                  width: 10,
+                                  height: 20,
                                   borderRadius: "0 999px 999px 0",
                                   background: "var(--ge-sage)",
                                   boxShadow: "inset -2px 0 3px rgba(0, 0, 0, 0.08)",
@@ -462,16 +535,16 @@ export default function HomePage() {
                               <div
                                 style={{
                                   flex: 1,
-                                  height: 0,
-                                  borderTop: "1.5px dashed #CBD5E1",
+                                  height: 1,
+                                  background: "repeating-linear-gradient(90deg, #afc8ba 0 5px, transparent 5px 10px)",
                                   margin: "0 8px",
                                 }}
                               />
                               {/* Khuyết vé tròn bên phải */}
                               <div
                                 style={{
-                                  width: 16,
-                                  height: 16,
+                                  width: 10,
+                                  height: 20,
                                   borderRadius: "999px 0 0 999px",
                                   background: "var(--ge-sage)",
                                   boxShadow: "inset 2px 0 3px rgba(0, 0, 0, 0.08)",
@@ -481,25 +554,25 @@ export default function HomePage() {
                             </div>
 
                             {/* Cuống vé QR nhận cơm — Chạm để phóng to toàn màn hình (Hợp nhất 1 nơi duy nhất, loại bỏ nút thừa) */}
-                            <div
+                            <button
+                              type="button"
                               onClick={() => navigate("/qr")}
-                              role="button"
-                              tabIndex={0}
                               style={{
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 12,
                                 padding: "12px 14px",
                                 borderRadius: 16,
-                                background: "#F8FAFC",
-                                border: "1px solid #E2E8F0",
+                                background: "linear-gradient(110deg, #edf7f0, #f7fbf8)",
+                                border: "1px solid var(--ge-sage-line)",
+                                textAlign: "left",
                                 cursor: "pointer",
-                                transition: "all 140ms ease",
                               }}
                             >
                               <div
+                                className="ge-qr-frame"
                                 style={{
-                                  padding: 4,
+                                  padding: 5,
                                   background: "#ffffff",
                                   borderRadius: 10,
                                   border: "1px solid #E2E8F0",
@@ -511,13 +584,13 @@ export default function HomePage() {
                               </div>
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: 13.5, fontWeight: 700, color: "#0F172A", display: "flex", alignItems: "center", gap: 5 }}>
-                                  Mã nhận cơm tại quầy
+                                  {serving ? "Đang phát" : soon ? "Sắp đến giờ" : "Mã nhận cơm"}
                                 </div>
                                 <div className="tnum" style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
                                   Mã NV: <strong style={{ color: "#0F172A" }}>{emp?.employee_code ?? "—"}</strong>
                                 </div>
                                 <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 2 }}>
-                                  Đưa mã khi đến quầy hoặc quẹt thẻ
+                                  {soon ? `Mở quầy sau ${untilOpen} phút` : "Quét QR hoặc quẹt thẻ"}
                                 </div>
                               </div>
                               <div
@@ -527,7 +600,7 @@ export default function HomePage() {
                                   gap: 4,
                                   padding: "8px 13px",
                                   borderRadius: 999,
-                                  background: "linear-gradient(135deg, #0D4D33 0%, #15734C 100%)",
+                                  background: "var(--ge-action)",
                                   color: "#ffffff",
                                   fontSize: 12,
                                   fontWeight: 700,
@@ -538,7 +611,7 @@ export default function HomePage() {
                                 <I.qr size={14} sw={2.2} />
                                 <span>Phóng to</span>
                               </div>
-                            </div>
+                            </button>
                           </div>
                         )}
                       </>
@@ -623,8 +696,8 @@ export default function HomePage() {
                 gap: 12,
                 padding: "12px 14px",
                 borderRadius: 16,
-                background: "#ffffff",
-                border: "1px solid color-mix(in srgb, var(--fd-accent-solid) 32%, transparent)",
+                background: "linear-gradient(110deg, var(--ge-cream), #fff)",
+                border: "1px solid var(--ge-alert-line)",
                 boxShadow: "0 2px 8px -2px rgba(226, 86, 12, 0.12), var(--shadow-xs)",
               }}
             >
@@ -645,7 +718,7 @@ export default function HomePage() {
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 13.5, color: "var(--fd-accent-ink)", letterSpacing: "-0.01em" }}>
-                  Sắp khoá: {deadlineAlert.shift.name} · {weekdayFullVN(deadlineAlert.day.date)} ({dayMonth(deadlineAlert.day.date)})
+                  Sắp khóa · {deadlineAlert.shift.name} · {dayMonth(deadlineAlert.day.date)}
                 </div>
                 <div className="tnum" style={{ fontSize: 11.5, color: "var(--fg-2)", marginTop: 2, lineHeight: 1.35 }}>
                   {deadlineAlert.cutoff} · Không đổi sẽ giữ món mặc định
@@ -653,22 +726,10 @@ export default function HomePage() {
               </div>
               <button
                 type="button"
-                onClick={() => navigate(`/weekly?date=${deadlineAlert.day.date}`)}
-                style={{
-                  padding: "7px 14px",
-                  borderRadius: 999,
-                  border: "none",
-                  background: "var(--fd-accent-solid)",
-                  color: "#fff",
-                  fontWeight: 700,
-                  fontSize: 12.5,
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                  flexShrink: 0,
-                  boxShadow: "0 3px 8px -1px rgba(226, 86, 12, 0.35)",
-                }}
+                onClick={() => navigate(`/weekly?date=${deadlineAlert.day.date}&shift=${deadlineAlert.shift.id}`)}
+                className="ge-change-meal ge-change-meal--urgent"
               >
-                Đổi món
+                Đổi món <I.chevR size={14} sw={2.1} />
               </button>
             </div>
           ) : allUpcomingOrdered ? (
@@ -778,6 +839,82 @@ export default function HomePage() {
             </section>
           )}
 
+          {/* 4b. DẢI CĂN-TIN KIỂU GRABFOOD — sống động với ảnh món thật, không đẩy QR khỏi màn hình đầu */}
+          {(activeCanteenOrder || featuredCanteenItems.length > 0) && (
+            <section>
+              <SectionTitle
+                title={
+                  canteenCat?.first_order_date
+                    ? `Căn-tin · Nhận ${weekdayVN(canteenCat.first_order_date)} ${dayMonth(canteenCat.first_order_date)}`
+                    : "Căn-tin GoEat"
+                }
+                action="Xem tất cả"
+                onAction={() => navigate("/canteen")}
+              />
+
+              {activeCanteenOrder && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/canteen?tab=orders")}
+                  style={{
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 11,
+                    padding: "11px 13px",
+                    marginBottom: 10,
+                    borderRadius: 16,
+                    border: `1px solid ${activeCanteenOrder.payment_status === "pending" ? "color-mix(in srgb, var(--fd-accent-solid) 35%, transparent)" : "var(--ge-done-line)"}`,
+                    background: activeCanteenOrder.payment_status === "pending" ? "#FFFBF5" : "var(--ge-done-bg)",
+                    cursor: "pointer",
+                    textAlign: "left",
+                    font: "inherit",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 11,
+                      background: activeCanteenOrder.payment_status === "pending" ? "var(--fd-accent-tint)" : "#DCFCE7",
+                      color: activeCanteenOrder.payment_status === "pending" ? "var(--fd-accent-ink)" : "var(--ge-done-ink)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <I.bag size={18} />
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "var(--fg-1)" }}>
+                      Đơn #{activeCanteenOrder.order_code} ·{" "}
+                      {activeCanteenOrder.payment_status === "pending" ? "Chờ thanh toán" : "Đã thanh toán"}
+                    </div>
+                    <div className="tnum" style={{ fontSize: 11.5, color: "var(--fg-3)", marginTop: 1 }}>
+                      Nhận {dayMonth(activeCanteenOrder.pickup_date)} lúc {activeCanteenOrder.pickup_time_slot ?? "07:30"} · {activeCanteenOrder.items.length} món
+                    </div>
+                  </div>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: activeCanteenOrder.payment_status === "pending" ? "var(--fd-accent-ink)" : "var(--ge-done-ink)", whiteSpace: "nowrap" }}>
+                    {activeCanteenOrder.payment_status === "pending" ? "Trả QR ›" : "Xem ›"}
+                  </span>
+                </button>
+              )}
+
+              {featuredCanteenItems.length > 0 && (
+                <div className="no-scrollbar" style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4 }}>
+                  {featuredCanteenItems.map((it) => (
+                    <HomeCanteenMiniCard
+                      key={it.id}
+                      item={it}
+                      onQuickAdd={() => navigate(`/canteen?add=${it.id}`)}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
           {/* 5. ĐĂNG KÝ CÁC NGÀY SẮP TỚI (Thay thế cho Thực đơn hôm nay khi đã khoá) */}
           {upcoming.length > 0 && (
             <section>
@@ -798,16 +935,24 @@ export default function HomePage() {
                     shifts={data.shifts}
                     isCellLocked={isCellLocked}
                     first={i === 0}
-                    onClick={() => navigate(`/weekly?date=${d.date}`)}
+                    onClick={(id) => navigate(`/weekly?date=${d.date}${id ? `&shift=${id}` : ""}`)}
                   />
                 ))}
               </div>
             </section>
           )}
 
-          <p style={{ margin: "2px 0 0", textAlign: "center", fontSize: 11.5, color: "var(--fg-4)" }}>
-            Suất ăn do công ty hỗ trợ · mỗi ngày tối đa 1 suất chính + 1 tăng ca
-          </p>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 4px 0" }}>
+            <span style={{ fontSize: 11.5, color: "var(--fg-3)" }}>Tối đa 1 suất chính + 1 tăng ca/ngày</span>
+            <button
+              type="button"
+              onClick={() => navigate("/orders")}
+              style={{ background: "none", border: "none", padding: 0, font: "inherit", fontSize: 12, fontWeight: 700, color: "var(--fd-wd-deep)", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 2 }}
+            >
+              Tất cả suất ăn
+              <I.chevR size={13} />
+            </button>
+          </div>
         </div>
       ) : null}
     </div>
@@ -817,7 +962,7 @@ export default function HomePage() {
 const BADGE = {
   done: { label: "Đã nhận cơm", bg: "var(--ge-done-bg)", fg: "var(--ge-done-ink)", icon: I.checkCircle },
   ordered: { label: "Đã chọn món", bg: "var(--fd-wd-track)", fg: "var(--fd-wd-deep)", icon: I.check },
-  auto: { label: "Suất mặc định", bg: "var(--fd-wd-track)", fg: "var(--fd-wd-deep)", icon: I.check },
+  auto: { label: "Suất mặc định", bg: "#edf3f8", fg: "#365570", icon: I.check },
   none: { label: "Chưa có suất", bg: "#F1F5F9", fg: "#64748B", icon: I.info },
 } as const;
 
@@ -906,7 +1051,7 @@ function UpcomingBookingRow({
   shifts: WeeklyShift[];
   isCellLocked: (d: WeeklyDay, sid: number) => boolean;
   first: boolean;
-  onClick: () => void;
+  onClick: (shiftId?: number) => void;
 }) {
   const open = shifts.filter((s) => (day.menus[s.id]?.length ?? 0) > 0);
   const lines = open.map((s) => {
@@ -919,7 +1064,8 @@ function UpcomingBookingRow({
 
   const chosenLines = lines.filter((l) => l.chosen && l.ent !== "none");
   const anyChosen = chosenLines.length > 0;
-  const allLocked = lines.every((l) => l.locked);
+  const editable = chosenLines.find((l) => !l.locked) ?? lines.find((l) => !l.locked);
+  const allLocked = !editable;
   const defaultLine =
     lines.find((l) => l.ent === "main") ??
     lines.find((l) => l.ent && l.ent !== "none") ??
@@ -930,7 +1076,7 @@ function UpcomingBookingRow({
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={() => onClick(editable?.s.id)}
       style={{
         width: "100%",
         display: "flex",
@@ -953,7 +1099,7 @@ function UpcomingBookingRow({
       </span>
 
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <span style={{ fontSize: 13.5, fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--fg-1)" }}>
             {weekdayFullVN(day.date)}
           </span>
@@ -979,7 +1125,7 @@ function UpcomingBookingRow({
             </span>
           )}
         </div>
-        <div className="tnum" style={{ fontSize: 12, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <div className="tnum" style={{ fontSize: 12, marginTop: 2, overflowWrap: "anywhere" }}>
           {anyChosen ? (
             <span style={{ color: "var(--fd-wd-deep)", fontWeight: 600 }}>
               {chosenLines
@@ -997,26 +1143,8 @@ function UpcomingBookingRow({
       </div>
 
       {!allLocked ? (
-        <span
-          style={{
-            flexShrink: 0,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 4,
-            minWidth: 82,
-            height: 34,
-            padding: "0 13px",
-            borderRadius: 999,
-            background: "var(--fd-wd-track)",
-            color: "var(--fd-wd-deep)",
-            border: "1px solid var(--fd-wd-line-strong)",
-            fontSize: 12.5,
-            fontWeight: 700,
-            whiteSpace: "nowrap",
-          }}
-        >
-          Đổi món
+        <span className="ge-change-meal">
+          Đổi món <I.chevR size={14} sw={2.1} />
         </span>
       ) : (
         <span
@@ -1041,6 +1169,125 @@ function UpcomingBookingRow({
         </span>
       )}
     </button>
+  );
+}
+
+/** Thẻ món căn-tin cuộn ngang kiểu GrabFood trên Trang chủ: ảnh 4:3, giá và nút + thêm nhanh. */
+function HomeCanteenMiniCard({
+  item,
+  onQuickAdd,
+}: {
+  item: ZmaCanteenItem;
+  onQuickAdd: () => void;
+}) {
+  const [imgErr, setImgErr] = useState(false);
+  return (
+    <div
+      onClick={onQuickAdd}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onQuickAdd();
+        }
+      }}
+      style={{
+        flex: "0 0 auto",
+        width: 146,
+        background: "#ffffff",
+        borderRadius: 16,
+        border: "1px solid var(--ge-sage-line)",
+        padding: 8,
+        boxShadow: "var(--ge-shadow-card)",
+        cursor: "pointer",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          aspectRatio: "4 / 3",
+          borderRadius: 11,
+          overflow: "hidden",
+          background: "var(--bg-soft)",
+        }}
+      >
+        {item.image_url && !imgErr ? (
+          <img
+            src={item.image_url}
+            alt={item.name}
+            loading="lazy"
+            onError={() => setImgErr(true)}
+            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+          />
+        ) : (
+          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--fg-4)" }}>
+            <I.utensils size={22} />
+          </div>
+        )}
+        {item.remaining_quota != null && (
+          <span
+            className="tnum"
+            style={{
+              position: "absolute",
+              top: 6,
+              right: 6,
+              padding: "2px 6px",
+              borderRadius: 7,
+              background: "rgba(24, 20, 14, 0.76)",
+              color: "#ffffff",
+              fontSize: 10,
+              fontWeight: 700,
+            }}
+          >
+            Còn <span style={{ color: "#FDE047" }}>{item.remaining_quota}</span>
+          </span>
+        )}
+      </div>
+
+      <div
+        style={{
+          marginTop: 7,
+          fontFamily: "var(--font-display)",
+          fontWeight: 700,
+          fontSize: 12.5,
+          lineHeight: 1.3,
+          color: "var(--fg-1)",
+          display: "-webkit-box",
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical",
+          overflow: "hidden",
+          minHeight: "2.6em",
+        }}
+      >
+        {item.name}
+      </div>
+
+      <div style={{ marginTop: 7, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+        <span className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 13, color: "var(--fd-wd-deep)" }}>
+          {new Intl.NumberFormat("vi-VN").format(item.price)} đ
+        </span>
+        <span
+          aria-hidden
+          style={{
+            width: 26,
+            height: 26,
+            borderRadius: 8,
+            background: "var(--fd-wd-solid)",
+            color: "#ffffff",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}
+        >
+          <I.plus size={14} sw={2.6} />
+        </span>
+      </div>
+    </div>
   );
 }
 

@@ -15,6 +15,9 @@ import { API_MODE } from "./config";
 import type {
   BatchOrderInput,
   BatchOrderResult,
+  DailyChoiceEmployeeRow,
+  DailyChoiceImportReport,
+  DailyChoiceKind,
   ExtraPortionRow,
   ExtraPortionsData,
   RegistrationBoard,
@@ -25,8 +28,11 @@ import type {
   WeeklyMenuData,
 } from "./types";
 import {
+  mockDeleteDailyChoiceOrders,
   mockDeleteExtraPortion,
+  mockFetchDailyChoiceList,
   mockFetchExtraPortions,
+  mockImportDailyChoiceFile,
   mockProxyBatchOrder,
   mockProxyWeekMenu,
   mockRegistrationBoard,
@@ -86,4 +92,47 @@ export const deleteExtraPortion = (id: number): Promise<{ ok: boolean }> =>
         method: "DELETE",
       })
     : mockDeleteExtraPortion(id);
+
+// ---- Danh sách Chay / Thay thế theo ngày & ca (daily-choice-import) --------
+export const fetchDailyChoiceList = (
+  date: string,
+  kind: DailyChoiceKind,
+  mealTimeId?: number
+): Promise<DailyChoiceEmployeeRow[]> =>
+  live
+    ? api<{ rows?: DailyChoiceEmployeeRow[]; data?: { rows?: DailyChoiceEmployeeRow[] } }>(
+        `/api/zma/staff/daily-choice-import?list=true&date=${encodeURIComponent(date)}&kind=${kind}${mealTimeId ? `&mealTimeId=${mealTimeId}` : ""}&pageSize=2000`
+      ).then((r) => r.rows ?? r.data?.rows ?? [])
+    : mockFetchDailyChoiceList(date, kind, mealTimeId);
+
+export const importDailyChoiceFile = (input: {
+  file: File;
+  kind: DailyChoiceKind;
+  date: string;
+  mealTimeId?: number;
+  replaceExisting?: boolean;
+  forceAfterCookLock?: boolean;
+}): Promise<DailyChoiceImportReport> => {
+  if (!live) return mockImportDailyChoiceFile(input);
+  const form = new FormData();
+  form.append("file", input.file);
+  form.append("kind", input.kind);
+  if (input.mealTimeId) form.append("mealTimeId", String(input.mealTimeId));
+  if (input.replaceExisting) form.append("replaceExisting", "true");
+  if (input.forceAfterCookLock) form.append("forceAfterCookLock", "true");
+  return api<DailyChoiceImportReport>("/api/zma/staff/daily-choice-import", {
+    method: "POST",
+    body: form,
+  });
+};
+
+export const deleteDailyChoiceOrders = (
+  orderIds: number[]
+): Promise<{ count: number; warnings?: string[] }> =>
+  live
+    ? api<{ count?: number; warnings?: string[] }>("/api/zma/staff/daily-choice-import", {
+        method: "DELETE",
+        body: { orderIds },
+      }).then((r) => ({ count: r.count ?? orderIds.length, warnings: r.warnings }))
+    : mockDeleteDailyChoiceOrders(orderIds);
 

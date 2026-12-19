@@ -18,14 +18,14 @@
 
 :root {
   /* ---------- Brand: emerald (remapped teal scale) ---------- */
-  --teal-50:  #E9F3EE;
-  --teal-100: #CFE6DA;
-  --teal-200: #A3D3BA;
-  --teal-300: #6FB894;
-  --teal-400: #3D9A6E;
-  --teal-500: #14724C;   /* brand primary — xanh rừng (spartronics --fd-wd-solid) */
-  --teal-600: #115F40;
-  --teal-700: #0D4D33;
+  --teal-50:  #E3F8EF;
+  --teal-100: #C6EFDE;
+  --teal-200: #8ADDB9;
+  --teal-300: #48C995;
+  --teal-400: #13A76E;
+  --teal-500: #047C51;   /* brand primary — xanh rừng (spartronics --fd-wd-solid) */
+  --teal-600: #066944;
+  --teal-700: #08563D;
   --teal-800: #0A3B28;
   --teal-900: #07291C;
 
@@ -36,13 +36,13 @@
   --border-brand: var(--teal-500);
 
   /* ---------- Gold accents ---------- */
-  --gold-50:  #FBF3E0;
-  --gold-100: #F4E4AE;
+  --gold-50:  #FFF5DF;
+  --gold-100: #FFE6AA;
   --gold-200: #E9CE78;
   --gold-300: #DBB94C;
-  --gold:        #C68A12;
+  --gold:        #D68A0B;
   --gold-strong: #A6730D;
-  --gold-deep:   #7E560A;
+  --gold-deep:   #805009;
   --gold-bright: #E8C964;
 
   /* ---------- Warm neutrals (Sand) ---------- */
@@ -53,28 +53,28 @@
   --sand-300: #D8D2C5;
   --sand-400: #B8B0A0;
   --sand-500: #908778;
-  --sand-600: #6B6457;
-  --sand-700: #4A453B;
+  --sand-600: #53645F;
+  --sand-700: #334740;
   --sand-800: #2E2A23;
-  --sand-900: #1B1814;
+  --sand-900: #162D25;
 
   /* ---------- Semantic foreground ---------- */
   --fg-1:   var(--sand-900);
   --fg-2:   var(--sand-700);
-  --fg-3:   var(--sand-500);
+  --fg-3:   var(--sand-600);
   --fg-4:   var(--sand-400);
   --fg-inv: var(--sand-0);
 
   /* ---------- Semantic surfaces ---------- */
-  --bg-page:    #FFFFFF; /* trang trắng, thẻ tách bằng viền + bóng (spartronics) */
+  --bg-page:    var(--ge-sage);
   --bg-surface: var(--sand-0);
-  --bg-soft:    var(--sand-100);
-  --bg-muted:   var(--sand-200);
+  --bg-soft:    #f0f6f3;
+  --bg-muted:   #e5eeea;
   --bg-inverse: var(--sand-900);
 
   /* ---------- Borders ---------- */
-  --border-subtle: var(--sand-200);
-  --border-default: var(--sand-300);
+  --border-subtle: #dfebe5;
+  --border-default: #c8dbd1;
   --border-strong:  var(--sand-500);
 
   /* ---------- Status ---------- */
@@ -128,34 +128,34 @@
    Ngày thường: Emerald Forest · Thứ Bảy: Golden Hour · Chủ nhật: Berry.
    ============================================================= */
 :root {
-  --fd-wd-ink: #146b48;
+  --fd-wd-ink: var(--teal-600);
   --fd-wd-card: #ffffff;
-  --fd-wd-line: #dceade;
-  --fd-wd-line-strong: #8fd3b0;
-  --fd-wd-slot: #f1f6f0;
-  --fd-wd-track: #edf3ec;
-  --fd-wd-solid: #14724c;
+  --fd-wd-line: #d4eae0;
+  --fd-wd-line-strong: var(--teal-200);
+  --fd-wd-slot: #effbf5;
+  --fd-wd-track: var(--teal-50);
+  --fd-wd-solid: var(--teal-500);
   --fd-wd-on-solid: #ffffff;
   --fd-wd-halo: rgba(20, 114, 76, 0.12);
-  --fd-wd-deep: #0d4d33;
-  --fd-wd-cta: #14724c;
+  --fd-wd-deep: var(--teal-700);
+  --fd-wd-cta: var(--teal-500);
   --fd-wd-cta-ink: #ffffff;
 
-  --fd-sat-ink: #b28900;
+  --fd-sat-ink: #935d05;
   --fd-sat-solid: #ffe082;
   --fd-sat-on-solid: #806200;
   --fd-sat-deep: #806200;
 
-  --fd-sun-ink: #ba1a1a;
-  --fd-sun-solid: #ba1a1a;
+  --fd-sun-ink: #ba2945;
+  --fd-sun-solid: #ba2945;
   --fd-sun-on-solid: #ffffff;
   --fd-sun-deep: #93000a;
 
   /* Màu theo LOẠI MÓN — trục màu thứ hai. */
-  --fd-cat-man-ink: #be123c;
+  --fd-cat-man-ink: #b23b23;
   --fd-cat-nuoc-ink: #b45309;
   --fd-cat-chay-ink: #047857;
-  --fd-cat-sub-ink: #475569;
+  --fd-cat-sub-ink: #17659a;
   --fd-cat-khac-ink: #52606f;
 
   /* Tờ lịch (số ngày) — trục màu thứ ba, đất nung. */
@@ -165,12 +165,12 @@
   --fd-dot-alpha: 28%;
 
   /* Cam "Hôm nay", đỏ "đã chốt". */
-  --fd-accent-ink: #c1440c;
-  --fd-accent-tint: #ffe8d2;
-  --fd-accent-solid: #e2560c;
+  --fd-accent-ink: #993916;
+  --fd-accent-tint: #ffeadb;
+  --fd-accent-solid: #b9471e;
   --fd-accent-on-solid: #ffffff;
-  --fd-lock: #dc2626;
-  --fd-hover: #f4f1ea;
+  --fd-lock: #bb303f;
+  --fd-hover: var(--teal-50);
 }
 
 /* =============================================================
@@ -183,14 +183,19 @@
 :root {
   /* Nền trang cho Hôm nay / Suất ăn / Cá nhân — sáng sạch, tôn thẻ trắng */
   --ge-sage: #f8faf8;
+  --ge-cream: #fff8ec;
+  --ge-cream-line: #efdcc0;
   --ge-sage-line: var(--fd-wd-line);
+  --ge-action: linear-gradient(135deg, #078153, #087048);
 
   /* Header xanh thương hiệu — Gradient chéo từ dưới lên trên (Bottom-to-Top Diagonal) sang trọng */
-  --ge-header: linear-gradient(35deg, #052619 0%, #093C27 24%, #0E5638 52%, #15744D 80%, #1B9463 100%);
-  --ge-header-deep: linear-gradient(30deg, #041F14 0%, #073120 28%, #0B482F 60%, #116241 100%);
-  --ge-glass: rgba(255, 255, 255, 0.18);
+  --ge-header: radial-gradient(ellipse at 100% 100%, #52db93, transparent 58%), linear-gradient(108deg, #057c50 0%, #057650 48%, #0da769 88%, #16b879 100%);
+  --ge-qr-base: #087c54;
+  --ge-qr-bg: radial-gradient(ellipse at 100% 0%, #23ba7c, transparent 36%), var(--ge-qr-base);
+  --ge-toolbar: linear-gradient(120deg, #fff 26%, #edfbf4);
+  --ge-glass: rgba(0, 69, 46, 0.32);
   --ge-glass-line: rgba(255, 255, 255, 0.26);
-  --ge-on-header: rgba(255, 255, 255, 0.85);
+  --ge-on-header: #fff;
 
   /* Bóng thẻ — mỏng mảnh, sắc nét chuẩn trang đặt món */
   --ge-shadow-card: 0 1px 3px rgba(24, 20, 14, 0.05), 0 10px 22px -16px rgba(24, 20, 14, 0.25);
@@ -211,19 +216,19 @@
   /* Thông báo hoàn thành — Xanh dịu */
   --ge-done-bg: #f0fdf4;
   --ge-done-line: #bbf7d0;
-  --ge-done-ink: #15803d;
+  --ge-done-ink: #126637;
 
   /* Nhóm màu vai trò nghiệp vụ (đồng bộ thang màu GoEat) */
-  --go-teal-deep: #0d4d33;
-  --go-teal-soft: #edf6f1;
-  --go-teal-line: #bfe0cf;
+  --go-teal-deep: var(--teal-700);
+  --go-teal-soft: var(--teal-50);
+  --go-teal-line: var(--teal-100);
 
-  --go-orange: #e2560c;
+  --go-orange: var(--fd-accent-solid);
   --go-orange-deep: #b8440a;
   --go-orange-soft: #fff2e6;
   --go-orange-line: #f9cfa8;
 
-  --go-blue-deep: #155e75;
-  --go-blue-soft: #ecf6f9;
-  --go-blue-line: #bddfe9;
+  --go-blue-deep: #115e93;
+  --go-blue-soft: #e9f5ff;
+  --go-blue-line: #bfdef6;
 }

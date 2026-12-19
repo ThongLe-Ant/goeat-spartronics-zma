@@ -97,25 +97,22 @@ export function Btn({
     lg: { padding: "15px 22px", fontSize: 16, borderRadius: 16 },
   };
   const variants: Record<string, CSSProperties> = {
-    primary: { background: "var(--fd-wd-solid, var(--teal-500))", color: "#fff", boxShadow: "0 6px 16px -8px rgba(20,114,76,0.7)" },
+    primary: { background: "var(--ge-action)", color: "#fff", boxShadow: "0 6px 16px -8px rgba(20,114,76,0.7)" },
     secondary: { background: "var(--bg-surface)", color: "var(--fg-1)", borderColor: "var(--border-default)" },
     ghost: { background: "transparent", color: "var(--fg-1)" },
     soft: { background: "var(--teal-50)", color: "var(--teal-700)" },
     dark: { background: "var(--sand-900)", color: "#fff" },
     danger: { background: "var(--danger-50)", color: "var(--danger-700)" },
   };
-  const [press, setPress] = useState(false);
   return (
     <button
-      onClick={disabled ? undefined : onClick}
-      onMouseDown={() => setPress(true)}
-      onMouseUp={() => setPress(false)}
-      onMouseLeave={() => setPress(false)}
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
       style={{
         ...base,
         ...sizes[size],
         ...variants[variant],
-        transform: press ? "translateY(1px) scale(0.99)" : "none",
         ...style,
       }}
     >
@@ -246,11 +243,11 @@ export function ScreenHeader({
         paddingTop: "calc(var(--safe-top) + 10px)",
         paddingBottom: 12,
         paddingLeft: 16,
-        paddingRight: 16,
+        paddingRight: 108,
         display: "flex",
         alignItems: "center",
-        gap: 12,
-        background: dark ? "transparent" : "var(--bg-surface)",
+        gap: 10,
+        background: dark ? "transparent" : "var(--ge-toolbar)",
         borderBottom: dark ? "none" : "1px solid var(--border-subtle)",
         position: "sticky",
         top: 0,
@@ -259,6 +256,8 @@ export function ScreenHeader({
     >
       {onBack && (
         <button
+          type="button"
+          aria-label="Quay lại"
           onClick={onBack}
           style={{
             width: 38,
@@ -271,7 +270,7 @@ export function ScreenHeader({
             justifyContent: "center",
             cursor: "pointer",
             flexShrink: 0,
-            color: dark ? "#fff" : "var(--fg-1)",
+            color: dark ? "#fff" : "var(--fd-wd-deep)",
           }}
         >
           <I.arrowL size={20} />
@@ -282,20 +281,35 @@ export function ScreenHeader({
           style={{
             fontFamily: "var(--font-display)",
             fontWeight: 700,
-            fontSize: 19,
-            color: dark ? "#fff" : "var(--fg-1)",
+            fontSize: 17.5,
+            lineHeight: 1.2,
+            color: dark ? "#fff" : "var(--fd-wd-deep)",
             letterSpacing: "-0.01em",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
           }}
         >
           {title}
         </div>
         {subtitle && (
-          <div style={{ fontSize: 12.5, color: dark ? "rgba(255,255,255,0.8)" : "var(--fg-3)", marginTop: 2 }}>
+          <div
+            style={{
+              fontSize: 12,
+              lineHeight: 1.3,
+              color: dark ? "rgba(255,255,255,0.8)" : "var(--fg-3)",
+              marginTop: 2,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
             {subtitle}
           </div>
         )}
       </div>
-      {right}
+      {right && <div style={{ flexShrink: 0 }}>{right}</div>}
     </div>
   );
 }
@@ -433,6 +447,7 @@ export function Field({
   onChange,
   type = "text",
   placeholder,
+  disabled,
   icon,
   right,
   hint,
@@ -443,6 +458,7 @@ export function Field({
   onChange?: (v: string) => void;
   type?: string;
   placeholder?: string;
+  disabled?: boolean;
   icon?: ReactNode;
   right?: ReactNode;
   hint?: ReactNode;
@@ -456,17 +472,19 @@ export function Field({
         </label>
       )}
       <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-        {icon && <span style={{ position: "absolute", left: 13, color: "var(--fg-3)", display: "inline-flex" }}>{icon}</span>}
+        {icon && <span style={{ position: "absolute", left: 13, color: "var(--fd-wd-ink)", display: "inline-flex" }}>{icon}</span>}
         <input
           type={type}
+          disabled={disabled}
+          aria-label={typeof label === "string" ? label : placeholder}
           value={value}
           placeholder={placeholder}
           onChange={(e) => onChange && onChange(e.target.value)}
           style={{
             width: "100%",
+            minWidth: 0,
             padding: "13px 14px",
             paddingLeft: icon ? 42 : 14,
-            paddingRight: right ? 44 : 14,
             fontFamily: "var(--font-sans)",
             fontSize: 15,
             color: "var(--fg-1)",
@@ -478,7 +496,7 @@ export function Field({
             transition: "border-color 140ms",
           }}
         />
-        {right && <span style={{ position: "absolute", right: 13 }}>{right}</span>}
+        {right && <span style={{ flexShrink: 0, marginLeft: 8 }}>{right}</span>}
       </div>
       {(hint || error) && (
         <div style={{ fontSize: 12, marginTop: 6, color: error ? "var(--danger-700)" : "var(--fg-3)" }}>

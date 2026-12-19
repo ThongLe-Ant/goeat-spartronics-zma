@@ -1,23 +1,11 @@
-// GoEat ZMA — BÁO CÁO PHÁT MÓN theo ngày (GET /api/zma/staff/report/meal-day).
-//
-// Khác BẢNG BẾP (`/admin/kitchen`): bảng bếp là HÔM NAY, tự làm mới 30 giây, để
-// người đang đứng quầy nhìn; còn đây là số của MỘT NGÀY BẤT KỲ, đọc để đối soát
-// với nhà máy — nên có thanh chọn ngày và KHÔNG tự làm mới.
-//
-// Cả màn hình chỉ có một hệ số học, giữ nguyên như web:
-//
-//   Dự trù − Loại trừ = Thực nấu = Đã phát + Chưa nhận
-//   Phát ngoại lệ nằm NGOÀI dự trù — cộng riêng, KHÔNG trộn vào Thực nấu.
-//
-// Vì thế "phát ngoại lệ" luôn đứng ở một dòng riêng dưới vạch kẻ, không bao giờ
-// cộng vào Thực nấu: trộn hai con số là làm hỏng luôn bản đối soát với nhà máy.
-//
-// THIẾT KẾ (§12.10): bản cũ xếp bốn con số thành lưới bốn ô bằng nhau, nên phép
-// tính biến mất — người đọc thấy bốn số rời rạc chứ không thấy số này TRỪ số kia
-// ra số nọ. Ở đây đổi sang dạng SỔ: mỗi số một dòng, có vạch kẻ đúng chỗ phép
-// tính khép lại. Và mỗi con số chỉ in MỘT LẦN trên màn.
-//
-// Không có nút xuất Excel — `report:export` giữ trên web.
+// GoEat ZMA — BÁO CÁO PHÁT MÓN / SUẤT ĂN TRONG NGÀY (bám sát meal-day-client-page.tsx của tanloc-spartronics).
+// Cấu trúc:
+//   1. Dải chọn ngày (14 ngày) + Tờ lịch ngày đang xem
+//   2. Dải tổng hợp cả ngày: Cần nấu · Đã phát (% phát) · Chưa nhận · Ngoại lệ
+//   3. Thẻ màu theo từng ca (Ca 1 xanh rừng · Ca 2 xanh lam · Ca 3 chàm sâu):
+//      - Số to là SỐ CẦN NẤU (`to_cook`), thanh tiến độ Đã phát / Cần nấu
+//      - Dải 3 pill đối soát: Chưa nhận · Vượt suất · Ngoại lệ
+//      - Bảng tách món ngay trong thẻ ca với pill `picked/actual` (và badge `+X vượt` nếu vượt suất)
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { I } from "@/components/icons";
@@ -25,57 +13,24 @@ import { ScreenHeader } from "@/components/ui";
 import StaffGuard from "@/components/staff-guard";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import { fetchMealDayReport } from "@/api/report";
-import { addDays, weekdayVN, ymdVN } from "@/lib/date-vn";
-import { staffDishTone } from "@/lib/dish-tone";
-import { dayLook } from "@/lib/day-look";
+import { addDays, ymdVN } from "@/lib/date-vn";
 import { DayLeaf } from "@/components/admin/day-leaf";
+import { CalendarDateStrip } from "@/components/admin/calendar-date-strip";
 import type { MealDayReport, ReportShift } from "@/api/types";
 
-/** Cửa sổ ngày: 11 ngày đã qua + hôm nay + 2 ngày tới (xem bếp sắp nấu bao nhiêu). */
+/** Cửa sổ ngày: 11 ngày đã qua + hôm nay + 2 ngày tới. */
 const DAY_WINDOW = Array.from({ length: 14 }, (_, i) => addDays(ymdVN(), i - 11));
 
+const n = (x: number) => x.toLocaleString("vi-VN");
 const pct = (done: number, total: number) => (total ? Math.round((done / total) * 100) : 0);
 
-// Dải ngày dùng NGUYÊN công thức màu của trang đặt món (`dayLook`): tô cả viên
-// — nền, viền, nhãn, số — chứ không chỉ tô con số. Tô mỗi con số thì bảy ô vẫn
-// là bảy ô trắng giống hệt nhau, người đối soát chẳng thấy cuối tuần nằm đâu.
+/** Mỗi ca một thẻ màu nhận diện riêng giống meal-day-client-page của Spartronics. */
+const SHIFT_CARD_BG = [
+  "linear-gradient(135deg, #087c53 0%, #096549 100%)",
+  "linear-gradient(135deg, #087696 0%, #07577b 100%)",
+  "linear-gradient(135deg, #6052bb 0%, #423499 100%)",
+];
 
-/** Một dòng sổ. `rule` = vạch kẻ phía trên, đánh dấu chỗ phép tính khép lại. */
-function Row({ label, note, value, strong, tone, rule }: { label: string; note?: string; value: number | string; strong?: boolean; tone?: string; rule?: boolean }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "baseline",
-        gap: 10,
-        padding: "9px 0",
-        borderBottom: "1px solid var(--fd-wd-line)",
-        borderTop: rule ? "1.5px solid var(--fg-1)" : undefined,
-        marginTop: rule ? 4 : undefined,
-      }}
-    >
-      <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: strong ? 700 : 500, color: strong ? "var(--fg-1)" : "var(--fg-2)" }}>
-        {label}
-        {note && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 500, color: "var(--fg-3)" }}>{note}</span>}
-      </span>
-      <span className="tnum" style={{ flexShrink: 0, fontFamily: "var(--font-display)", fontWeight: 800, fontSize: strong ? 17 : 15.5, color: tone ?? "var(--fg-1)" }}>
-        {value}
-      </span>
-    </div>
-  );
-}
-
-/** Dải nhắc "số này mới là dự trù" — nhà máy chưa đẩy danh sách ăn. */
-function AwaitingNote({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", gap: 7, alignItems: "flex-start", marginTop: 12, padding: "9px 11px", borderRadius: 12, background: "var(--warning-50)", border: "1px solid var(--warning-500)", color: "var(--warning-700)", fontSize: 12.5, fontWeight: 600, lineHeight: 1.45 }}>
-      <I.info size={14} style={{ flex: "0 0 auto", marginTop: 1 }} />
-      <span>{children}</span>
-    </div>
-  );
-}
-
-/** "2 CN mới, 1 khách" — bỏ hẳn vế bằng 0 cho khỏi tốn chỗ trên màn hẹp. */
 function extraBreakdown(s: ReportShift): string | undefined {
   const parts: string[] = [];
   if (s.extra_new_workers > 0) parts.push(`${s.extra_new_workers} CN mới`);
@@ -83,101 +38,196 @@ function extraBreakdown(s: ReportShift): string | undefined {
   return parts.length ? parts.join(", ") : undefined;
 }
 
-function ShiftBlock({ s, future }: { s: ReportShift; future: boolean }) {
-  const [open, setOpen] = useState(false);
+function ShiftColorCard({ s, index, future }: { s: ReportShift; index: number; future: boolean }) {
+  const over = s.dishes.reduce((sum, d) => sum + Math.max(0, d.picked - d.actual), 0);
+  const progressPct = future ? 0 : Math.min(100, pct(s.picked, s.to_cook));
   const extra = s.exception + s.extra_total;
-  // Ca chưa phát suất nào (chưa tới giờ) thì viết "92 suất" chứ không viết
-  // "0/92": tỷ lệ 0% của một ca còn chưa mở quầy đọc như một ca hỏng.
-  const started = !future && s.picked > 0;
+  const bg = SHIFT_CARD_BG[index % SHIFT_CARD_BG.length];
+  const extDesc = extraBreakdown(s);
+
   return (
     <section
       className="ge-dots"
       style={{
-        ["--ge-dot-ink" as string]: "var(--fd-wd-ink)",
-        ["--ge-dot-alpha" as string]: "15%",
+        ["--ge-dot-ink" as string]: "#ffffff",
+        ["--ge-dot-alpha" as string]: "16%",
         marginTop: 14,
         borderRadius: 20,
-        padding: "14px 15px 15px",
-        background: "var(--fd-wd-card)",
-        border: `1px solid ${started ? "var(--fd-wd-line-strong)" : "var(--border-subtle)"}`,
-        boxShadow: "var(--ge-shadow-card)",
+        padding: "16px 16px 15px",
+        background: bg,
+        color: "#ffffff",
+        boxShadow: "0 12px 26px -16px rgba(15, 23, 42, 0.55)",
       }}
     >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, paddingBottom: 8, borderBottom: "1.5px solid var(--fg-1)" }}>
-        <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5 }}>{s.meal_time_name}</span>
-        <span className="tnum" style={{ fontSize: 12.5, color: "var(--fg-3)" }}>{s.serve_window}</span>
-        <span className="tnum" style={{ marginLeft: "auto", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5 }}>
-          {started ? (
-            <>
-              {s.picked}
-              <span style={{ fontWeight: 600, color: "var(--fg-4)" }}>/{s.actual}</span>
-            </>
-          ) : (
-            `${s.actual} suất`
+      {/* Dòng 1: Tên ca + giờ + mốc chốt */}
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+        <div>
+          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+            <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5 }}>
+              {s.meal_time_name}
+            </span>
+            <span className="tnum" style={{ fontSize: 12, opacity: 0.82 }}>
+              {s.serve_window}
+            </span>
+          </div>
+          <div style={{ fontSize: 11.5, opacity: 0.82, marginTop: 2 }}>
+            {s.cook_locked ? `Đã chốt lúc ${s.cook_lock_clock}` : `Chốt số nấu lúc ${s.cook_lock_clock}`}
+            {!s.roster_pushed ? " · Chờ danh sách chốt" : ""}
+          </div>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <div className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 30, lineHeight: 1, letterSpacing: "-0.03em" }}>
+            {n(s.to_cook)}
+          </div>
+          <div style={{ fontSize: 11, fontWeight: 600, opacity: 0.82, marginTop: 2 }}>Cần nấu</div>
+        </div>
+      </div>
+
+      {/* Dòng 2: Tiến độ phát suất */}
+      <div style={{ marginTop: 12 }}>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", fontSize: 12, marginBottom: 5 }}>
+          <span className="tnum" style={{ fontWeight: 700 }}>
+            {future ? "Chưa tới giờ phát" : `Đã phát ${n(s.picked)} / ${n(s.to_cook)}`}
+          </span>
+          {!future && (
+            <span className="tnum" style={{ fontWeight: 800, opacity: 0.9 }}>
+              {progressPct}%
+            </span>
           )}
+        </div>
+        <div style={{ height: 6, borderRadius: 999, background: "rgba(255,255,255,0.22)", overflow: "hidden" }}>
+          <div
+            className="ge-fill"
+            style={{
+              width: `${progressPct}%`,
+              height: "100%",
+              borderRadius: 999,
+              background: over > 0 ? "#ffce91" : progressPct === 100 ? "#a7f3d0" : "#ffffff",
+              transition: "width .3s ease",
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Dòng 3: Dải 3 pill đối soát giống web Spartronics: Chưa nhận · Vượt suất · Ngoại lệ */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+        <span
+          className="tnum"
+          style={{
+            fontSize: 11,
+            fontWeight: 600,
+            padding: "3px 9px",
+            borderRadius: 999,
+            background: "rgba(255,255,255,0.14)",
+            color: s.missed > 0 ? "#ffffff" : "#ffffff",
+          }}
+        >
+          Chưa nhận: {n(s.missed)}
+        </span>
+        <span
+          className="tnum"
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            padding: "3px 9px",
+            borderRadius: 999,
+            background: over > 0 ? "#FCD34D" : "rgba(255,255,255,0.14)",
+            color: over > 0 ? "#451A03" : "#ffffff",
+          }}
+        >
+          Vượt suất: {over > 0 ? `+${n(over)}` : "0"}
+        </span>
+        <span
+          className="tnum"
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            padding: "3px 9px",
+            borderRadius: 999,
+            background: extra > 0 ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.14)",
+            color: extra > 0 ? "#0F172A" : "#ffffff",
+          }}
+        >
+          Ngoại lệ: {n(extra)}
+          {extDesc ? ` (${extDesc})` : ""}
         </span>
       </div>
 
-      <div style={{ fontSize: 12, color: "var(--fg-3)", paddingTop: 7 }}>{s.cook_locked ? `Đã chốt lúc ${s.cook_lock_clock}` : `Chốt số nấu lúc ${s.cook_lock_clock}`}</div>
-
-      {/* Chưa có lượt đẩy ⇒ con số đang là DỰ TRÙ, phải nói rõ kẻo bếp tưởng đã chốt. */}
-      {!s.roster_pushed && <AwaitingNote>Nhà máy chưa đẩy danh sách ăn của ca này, số dưới đây vẫn là dự trù.</AwaitingNote>}
-
-      <div style={{ marginTop: 8 }}>
-        <Row label="Dự trù" value={s.forecast} />
-        {s.excluded > 0 && <Row label="Loại trừ" value={`− ${s.excluded}`} />}
-        {started && <Row label="Chưa nhận" value={s.missed} />}
-        {extra > 0 && <Row label="Phát ngoại lệ" note={extraBreakdown(s)} value={extra} />}
-        {s.to_cook !== s.actual && <Row label="Bếp phải ra" value={s.to_cook} strong rule />}
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 5, padding: 0, border: "none", background: "none", color: "var(--fd-wd-solid)", fontSize: 13, fontWeight: 700, cursor: "pointer", font: "inherit" }}
-      >
-        {open ? "Ẩn chi tiết món" : `Chi tiết ${s.dishes.length} món`}
-        <I.chevDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
-      </button>
-
-      {open &&
-        (s.dishes.length === 0 ? (
-          <div style={{ fontSize: 13, color: "var(--fg-3)", paddingTop: 10 }}>Ngày này ca không có suất nào.</div>
+      {/* Dòng 4: Phân tách món ngay trên thẻ ca — tờ giấy mang xuống bếp */}
+      <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,0.18)", display: "flex", flexDirection: "column", gap: 7 }}>
+        {s.dishes.length === 0 ? (
+          <div style={{ fontSize: 12, opacity: 0.78, fontStyle: "italic" }}>Chưa có món ăn</div>
         ) : (
-          <div style={{ marginTop: 8 }}>
-            {s.dishes.map((d) => {
-              const full = started && d.picked >= d.actual && d.actual > 0;
-              const look = staffDishTone(d.name, d.label);
-              const Glyph = I[look.icon];
-              return (
-                <div key={d.name} style={{ display: "flex", alignItems: "baseline", gap: 11, padding: "9px 0", borderBottom: "1px solid var(--fd-wd-line)" }}>
-                  <span aria-hidden style={{ flex: "0 0 auto", width: 20, color: look.ink, transform: "translateY(3px)" }}>
-                    <Glyph size={17} sw={2.2} />
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, lineHeight: 1.35 }}>{d.name}</div>
-                    <div style={{ fontSize: 11.5, color: "var(--fg-4)" }}>
-                      {d.label}
-                      {d.excluded > 0 && <span style={{ marginLeft: 8 }}>loại trừ {d.excluded}</span>}
-                    </div>
-                  </div>
-                  <div className="tnum" style={{ flexShrink: 0, fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15, color: full ? "var(--success-700)" : "var(--fg-1)" }}>
-                    {started ? (
-                      <>
-                        {d.picked}
-                        <span style={{ fontWeight: 600, color: "var(--fg-4)" }}>/{d.actual}</span>
-                      </>
-                    ) : (
-                      d.actual
+          s.dishes.map((d) => {
+            const dishOver = Math.max(0, d.picked - d.actual);
+            return (
+              <div key={d.name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <span style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {d.name}
+                    </span>
+                    {dishOver > 0 && (
+                      <span className="tnum" style={{ flexShrink: 0, fontSize: 10, fontWeight: 800, padding: "1px 6px", borderRadius: 999, background: "#FCD34D", color: "#451A03" }}>
+                        +{n(dishOver)} vượt
+                      </span>
                     )}
                   </div>
+                  {d.label && (
+                    <div style={{ fontSize: 11, opacity: 0.74 }}>
+                      {d.label}
+                      {d.excluded > 0 ? ` · loại trừ ${d.excluded}` : ""}
+                    </div>
+                  )}
                 </div>
-              );
-            })}
-          </div>
-        ))}
+                <span
+                  className="tnum"
+                  style={{
+                    flexShrink: 0,
+                    padding: "3px 10px",
+                    borderRadius: 999,
+                    background: dishOver > 0 ? "rgba(252, 211, 77, 0.28)" : "rgba(255,255,255,0.18)",
+                    fontFamily: "var(--font-display)",
+                    fontSize: 13.5,
+                    fontWeight: 800,
+                  }}
+                >
+                  {future ? (
+                    n(d.actual)
+                  ) : (
+                    <>
+                      {n(d.picked)}
+                      <span style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.78 }}>/{n(d.actual)}</span>
+                    </>
+                  )}
+                </span>
+              </div>
+            );
+          })
+        )}
+      </div>
     </section>
   );
+}
+
+function ReportCount({ value }: { value: number }) {
+  const [count, setCount] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !value) {
+      setCount(value);
+      return;
+    }
+    const start = performance.now();
+    let frame: number;
+    const tick = (now: number) => {
+      const progress = Math.min(1, Math.max(0, now - start) / 320);
+      setCount(Math.round(value * (1 - (1 - progress) ** 3)));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <span aria-label={n(value)}>{n(count)}</span>;
 }
 
 function ReportScreen() {
@@ -186,7 +236,6 @@ function ReportScreen() {
   const [data, setData] = useState<MealDayReport | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
-  const stripRef = useRef<HTMLDivElement>(null);
   const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
@@ -210,26 +259,20 @@ function ReportScreen() {
     void load();
   }, [load]);
 
-  // Hôm nay nằm gần cuối dải ngày — kéo sẵn tới đó, không bắt người dùng vuốt.
-  useEffect(() => {
-    const el = stripRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, []);
-
   const t = data?.totals;
-  /** Ngày chưa tới: bếp chưa nấu, quầy chưa mở — số nào cũng là DỰ TRÙ. */
   const future = date > ymdVN();
   const dayExtra = t ? t.exception + t.extra_total : 0;
 
   return (
-    <div style={{ height: "100%", background: "var(--bg-page)", display: "flex", flexDirection: "column" }}>
+    <div style={{ height: "100%", background: "var(--ge-sage)", display: "flex", flexDirection: "column" }}>
       <ScreenHeader
-        title="Báo cáo phát món"
-        subtitle={data ? "Chọn ngày để đối soát" : "Đang tải…"}
+        title="Suất ăn trong ngày"
+        subtitle={status === "loading" ? "Đang tải…" : "Nấu & phát món theo ca"}
         onBack={() => navigate("/ops")}
         right={
           <button
             onClick={() => void load()}
+            disabled={status === "loading"}
             title="Tải lại"
             style={{ width: 38, height: 38, borderRadius: 11, border: "1px solid var(--border-subtle)", background: "var(--bg-surface)", color: status === "loading" ? "var(--fd-wd-solid)" : "var(--fg-1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
           >
@@ -239,39 +282,8 @@ function ReportScreen() {
       />
 
       <div style={{ flex: 1, overflowY: "auto", padding: "14px 16px calc(var(--safe-bottom) + 24px)" }} className="no-scrollbar">
-        {/* Chọn ngày */}
-        <div ref={stripRef} className="no-scrollbar" style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 14 }}>
-          {DAY_WINDOW.map((d) => {
-            const L = dayLook(d, d === date, d === ymdVN());
-            return (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setDate(d)}
-                style={{
-                  flex: "0 0 auto",
-                  width: 52,
-                  padding: "7px 0 6px",
-                  borderRadius: 14,
-                  border: L.border,
-                  background: L.bg,
-                  boxShadow: L.shadow,
-                  cursor: "pointer",
-                  font: "inherit",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 1,
-                }}
-              >
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: L.label }}>{weekdayVN(d)}</span>
-                <span className="tnum" style={{ fontSize: 15, fontWeight: 800, fontFamily: "var(--font-display)", color: L.num }}>
-                  {d.slice(8, 10)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Chọn ngày dùng chung bộ icon tờ lịch .ge-daynum */}
+        <CalendarDateStrip dates={DAY_WINDOW} value={date} onChange={setDate} paddingBottom={12} />
 
         {status === "loading" && <LoadingBlock rows={3} />}
         {status === "error" && <ErrorBlock message={error ?? "Không tải được"} onRetry={() => void load()} />}
@@ -279,58 +291,47 @@ function ReportScreen() {
         {status === "ready" && data && t && (
           <>
             {data.shifts.length === 0 ? (
-              <div style={{ color: "var(--fg-3)", fontSize: 13.5, padding: "22px 2px", lineHeight: 1.55 }}>Ngày này bếp không nấu, không có suất nào.</div>
+              <div style={{ background: "#fff", borderRadius: 16, border: "1px solid var(--ge-sage-line)", color: "var(--fg-3)", fontSize: 13.5, padding: "24px 16px", textAlign: "center" }}>
+                Ngày này bếp không nấu, không có suất nào.
+              </div>
             ) : (
               <>
-                {/* Tờ lịch: mốc ấm ở đầu màn, nói NGÀY NÀO trước khi nói bao nhiêu suất. */}
-                <div style={{ marginBottom: 14 }}>
-                  <DayLeaf date={date} sub={future ? "Bếp chưa nấu, số còn chạy" : `${data.shifts.length} ca phát`} />
+                <div style={{ marginBottom: 12 }}>
+                  <DayLeaf date={date} sub={future ? "Bếp chưa nấu · Dự trù" : `${data.shifts.length} ca · ${n(t.headcount)} người có suất`} />
                 </div>
 
-                {/* Số của cả ngày — khối đặc DUY NHẤT của màn, có hoa văn chấm
-                    như thẻ ngày trang đặt món để nó là một MẶT có chất liệu. */}
-                <div className="ge-dots" style={{ ["--ge-dot-ink" as string]: "#ffffff", ["--ge-dot-alpha" as string]: "20%", borderRadius: 20, padding: "16px 18px 18px", background: "var(--fd-wd-solid)", color: "var(--fd-wd-on-solid)", boxShadow: "0 16px 32px -22px rgba(20, 114, 76, 0.95)" }}>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 9 }}>
-                    <span className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 46, lineHeight: 1, letterSpacing: "-0.03em" }}>
-                      {t.actual}
-                    </span>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: "rgba(255,255,255,0.75)" }}>suất thực nấu</span>
-                  </div>
-                  {!future && (
-                    <>
-                      <div style={{ height: 6, borderRadius: 999, background: "rgba(255,255,255,0.24)", overflow: "hidden", marginTop: 14 }}>
-                        <div style={{ width: `${Math.min(100, pct(t.picked, t.actual))}%`, height: "100%", background: "#fff", transition: "width .3s" }} />
+                {/* Dải 4 chỉ số tổng hợp cả ngày chuẩn Spartronics */}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+                  {[
+                    { label: "Cần nấu", val: t.to_cook, fg: "var(--fd-wd-deep)", bg: "#ffffff", bd: "var(--fd-wd-line-strong)" },
+                    { label: "Đã phát", val: future ? null : t.picked, fg: "var(--success-700)", bg: "var(--success-50)", bd: "var(--ge-sage-line)" },
+                    { label: "Chưa nhận", val: future ? null : t.missed, fg: t.missed > 0 ? "var(--fd-accent-ink)" : "var(--fg-3)", bg: "var(--ge-cream)", bd: "var(--ge-sage-line)" },
+                    { label: "Ngoại lệ", val: dayExtra, fg: dayExtra > 0 ? "#5141a7" : "var(--fg-3)", bg: "#f4f2ff", bd: "var(--ge-sage-line)" },
+                  ].map((k) => (
+                    <div key={k.label} style={{ background: k.bg, border: `1px solid ${k.bd}`, borderRadius: 14, padding: "9px 6px", textAlign: "center", boxShadow: "var(--ge-shadow-card)" }}>
+                      <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--fg-3)" }}>{k.label}</div>
+                      <div className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, color: k.fg, marginTop: 2 }}>
+                        {k.val == null ? "—" : <ReportCount value={k.val} />}
                       </div>
-                      <div className="tnum" style={{ fontSize: 12.5, fontWeight: 600, color: "rgba(255,255,255,0.75)", marginTop: 7 }}>
-                        đã phát {t.picked} trên {t.actual}
-                      </div>
-                    </>
-                  )}
-                  <div className="tnum" style={{ fontSize: 12.5, fontWeight: 600, color: "rgba(255,255,255,0.75)", marginTop: future ? 12 : 2 }}>
-                    {t.headcount} người có suất
+                    </div>
+                  ))}
+                </div>
+
+                {data.shifts_awaiting_roster.length > 0 && (
+                  <div style={{ display: "flex", gap: 7, alignItems: "flex-start", marginTop: 12, padding: "9px 11px", borderRadius: 12, background: "var(--warning-50)", border: "1px solid var(--warning-500)", color: "var(--warning-700)", fontSize: 12.5, fontWeight: 600, lineHeight: 1.45 }}>
+                    <I.info size={14} style={{ flex: "0 0 auto", marginTop: 1 }} />
+                    <span>Chưa có danh sách chốt cho {data.shifts_awaiting_roster.join(", ")} — phần danh sách vẫn đang ở mức dự trù.</span>
                   </div>
-                </div>
+                )}
 
-                {/* Sổ của cả ngày. Thực nấu và Đã phát đã nằm trên khối xanh nên
-                    không in lại ở đây — mỗi con số chỉ xuất hiện một lần. */}
-                <div style={{ marginTop: -14, padding: "26px 15px 12px", borderRadius: "0 0 20px 20px", background: "var(--fd-wd-card)", border: "1px solid var(--fd-wd-line-strong)", borderTop: "none" }}>
-                  <Row label="Dự trù" value={t.forecast} />
-                  {t.excluded > 0 && <Row label="Loại trừ" value={`− ${t.excluded}`} />}
-                  {!future && <Row label="Chưa nhận" value={t.missed} />}
-                  {(dayExtra > 0 || t.picked > 0) && <Row label="Phát ngoại lệ" note="ngoài dự trù" value={dayExtra} />}
-                  {t.to_cook !== t.actual && <Row label="Bếp phải ra" value={t.to_cook} strong rule />}
-                </div>
-
-                {data.shifts_awaiting_roster.length > 0 && <AwaitingNote>Chưa có danh sách nhà máy cho {data.shifts_awaiting_roster.join(", ")}, số của các ca đó vẫn là dự trù.</AwaitingNote>}
-
-                {data.shifts.map((s) => (
-                  <ShiftBlock key={s.meal_time_id} s={s} future={future} />
+                {/* Thẻ màu từng ca kèm bảng món */}
+                {data.shifts.map((s, idx) => (
+                  <ShiftColorCard key={s.meal_time_id} s={s} index={idx} future={future} />
                 ))}
 
-                <p style={{ margin: "22px 2px 0", fontSize: 12, lineHeight: 1.55, color: "var(--fg-3)" }}>
+                <p style={{ margin: "18px 2px 0", fontSize: 11.5, lineHeight: 1.5, color: "var(--fg-3)" }}>
                   {data.note}
-                  {data.reconciled_at && ` Lượt đẩy gần nhất: ${new Date(data.reconciled_at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}.`}
-                  {" Cần bản Excel thì mở trang web, điện thoại chỉ để xem."}
+                  {data.reconciled_at && ` · Cập nhật lúc ${new Date(data.reconciled_at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}.`}
                 </p>
               </>
             )}

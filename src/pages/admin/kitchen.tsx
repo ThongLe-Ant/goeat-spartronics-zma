@@ -1,144 +1,28 @@
-// GoEat ZMA — bảng bếp hôm nay: số suất đăng ký / đã phát theo ca và theo món
-// (GET /api/zma/staff/kitchen). Tự làm mới mỗi 30 giây.
-//
-// THIẾT KẾ (§12.10): ba ca KHÔNG bằng vai nhau. Lúc 11:35 thì ca trưa là toàn
-// bộ công việc, còn ca chiều và ca đêm là chuyện để biết trước — bản cũ vẽ cả
-// ba thành ba thẻ y hệt nên ca đang phát chìm giữa hai ca chưa tới.
-//
-// Con số lớn nhất trên màn cũng đổi: đang phát thì bếp hỏi "CÒN bao nhiêu chưa
-// nhận", chưa tới giờ thì hỏi "cần NẤU bao nhiêu". `registered` là số kế hoạch,
-// để nó làm tiêu đề giữa giờ phát là trả lời sai câu hỏi.
+// GoEat ZMA — BẢNG BẾP HÔM NAY (bám sát pickup-live-client-page.tsx & zma-staff.service.ts của tanloc-spartronics).
+// - Hai khối KPI lớn cho ca tiêu điểm: [ĐÃ PHÁT picked/registered] & [CÒN LẠI remaining] (kèm cảnh báo vượt suất)
+// - Phân bổ theo loại suất / món với màu chuẩn Spartronics (Mặn · Chay · Thay thế), hiện rõ Đã phát/Cần nấu & Còn lại
+// - Tự làm mới mỗi 30 giây, giữ nguyên số gần nhất khi mạng chập chờn và ghi rõ "Cập nhật lúc HH:mm:ss"
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ScreenHeader, cardS } from "@/components/ui";
 import { I } from "@/components/icons";
+import { ScreenHeader } from "@/components/ui";
 import StaffGuard from "@/components/staff-guard";
-import { fetchKitchenBoard } from "@/api/staff";
-import { staffDishTone } from "@/lib/dish-tone";
 import { DayLeaf } from "@/components/admin/day-leaf";
+import { staffDishTone } from "@/lib/dish-tone";
+import { fetchKitchenBoard } from "@/api/staff";
 import type { KitchenBoard, KitchenShift } from "@/api/types";
 
 const REFRESH_MS = 30_000;
+const n = (x: number) => x.toLocaleString("vi-VN");
+const pct = (done: number, total: number) => (total ? Math.min(100, Math.round((done / total) * 100)) : 0);
 
-/** Một dòng món: hình + tên bên trái, số bên phải, gạch chân mảnh.
- *  Hình mang MÀU LOẠI MÓN của trang đặt món (mặn đỏ gạch, canh hổ phách, chay
- *  xanh, thay thế xám) — đó là thông tin, khác hẳn cái chấm tròn xanh y hệt
- *  nhau trước đây, chấm nào cũng như chấm nào thì nó chẳng nói lên điều gì. */
-function DishRow({ name, done, total, showDone }: { name: string; done: number; total: number; showDone: boolean }) {
-  const full = showDone && done >= total && total > 0;
-  const look = staffDishTone(name);
-  const Glyph = I[look.icon];
-  return (
-    <div style={{ display: "flex", alignItems: "baseline", gap: 11, padding: "10px 0", borderBottom: "1px solid var(--fd-wd-line)" }}>
-      <span aria-hidden style={{ flex: "0 0 auto", width: 20, color: look.ink, transform: "translateY(3px)" }}>
-        <Glyph size={17} sw={2.2} />
-      </span>
-      <div style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.35, color: "var(--fg-1)" }}>{name}</div>
-      <div
-        className="tnum"
-        style={{
-          flexShrink: 0,
-          fontFamily: "var(--font-display)",
-          fontWeight: 800,
-          fontSize: 15.5,
-          color: full ? "var(--gold-deep)" : "var(--fg-1)",
-          ...(full ? { background: "color-mix(in srgb, var(--gold) 14%, var(--bg-surface))", border: "1px solid color-mix(in srgb, var(--gold) 42%, transparent)", borderRadius: 999, padding: "2px 10px" } : null),
-        }}
-      >
-        {showDone ? (
-          <>
-            {done}
-            <span style={{ fontWeight: 600, color: full ? "color-mix(in srgb, var(--gold-deep) 60%, transparent)" : "var(--fg-4)" }}>/{total}</span>
-          </>
-        ) : (
-          total
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Ca CHÍNH — khối đặc duy nhất của màn.
- * `live` = đang trong khung phát: nền xanh đặc, số lớn là suất chưa nhận.
- * Ngược lại (ca sắp tới): nền nhạt, số lớn là suất cần nấu.
- */
-function LeadShift({ s, live }: { s: KitchenShift; live: boolean }) {
-  const left = Math.max(0, s.registered - s.picked_up);
-  const pct = s.registered ? Math.min(100, Math.round((s.picked_up / s.registered) * 100)) : 0;
-  const ink = live ? "var(--fd-wd-on-solid)" : "var(--fg-1)";
-  const dim = live ? "rgba(255,255,255,0.75)" : "var(--fg-3)";
-  return (
-    <div
-      className="ge-dots"
-      style={{
-        ["--ge-dot-ink" as string]: live ? "#ffffff" : "var(--fd-wd-ink)",
-        ["--ge-dot-alpha" as string]: live ? "20%" : "34%",
-        borderRadius: 20,
-        padding: "16px 18px 18px",
-        background: live ? "var(--fd-wd-solid)" : "var(--fd-wd-slot)",
-        border: live ? "none" : "1px solid var(--fd-wd-line-strong)",
-        boxShadow: live ? "0 16px 32px -22px rgba(20, 114, 76, 0.95)" : "none",
-        color: ink,
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
-        <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5, letterSpacing: "-0.01em" }}>{s.meal_time_name}</span>
-        <span className="tnum" style={{ fontSize: 13, fontWeight: 600, color: dim }}>{s.serve_window}</span>
-      </div>
-
-      <div style={{ display: "flex", alignItems: "baseline", gap: 9, marginTop: 12 }}>
-        <span className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 46, lineHeight: 1, letterSpacing: "-0.03em" }}>
-          {live ? left : s.registered}
-        </span>
-        <span style={{ fontSize: 14, fontWeight: 600, color: dim }}>{live ? "suất chưa nhận" : "suất cần nấu"}</span>
-      </div>
-
-      {live && (
-        <>
-          <div style={{ height: 6, borderRadius: 999, background: "rgba(255,255,255,0.24)", overflow: "hidden", marginTop: 14 }}>
-            <div style={{ width: `${pct}%`, height: "100%", background: "#fff", transition: "width .3s" }} />
-          </div>
-          <div className="tnum" style={{ fontSize: 12.5, fontWeight: 600, color: dim, marginTop: 7 }}>
-            đã phát {s.picked_up} trên {s.registered}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Ca còn lại — chỉ nét và mực: không thẻ, không bóng, không thanh tiến độ 0%. */
-function QuietShift({ s }: { s: KitchenShift }) {
-  const showDone = s.picked_up > 0;
-  return (
-    <div
-      className="ge-dots"
-      style={{
-        ["--ge-dot-ink" as string]: "var(--fd-wd-ink)",
-        ["--ge-dot-alpha" as string]: "15%",
-        marginTop: 14,
-        borderRadius: 20,
-        padding: "14px 15px 12px",
-        background: "var(--fd-wd-card)",
-        border: "1px solid var(--border-subtle)",
-        boxShadow: "var(--ge-shadow-card)",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, paddingBottom: 8, borderBottom: "1.5px solid var(--fg-1)" }}>
-        <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5, color: "var(--fg-1)" }}>{s.meal_time_name}</span>
-        <span className="tnum" style={{ fontSize: 12.5, color: "var(--fg-3)" }}>{s.serve_window}</span>
-        <span className="tnum" style={{ marginLeft: "auto", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5 }}>
-          {showDone ? `${s.picked_up}/${s.registered}` : `${s.registered} suất`}
-        </span>
-      </div>
-      {s.dishes.length === 0 ? (
-        <div style={{ fontSize: 13.5, color: "var(--fg-3)", paddingTop: 10 }}>Chưa có ai đăng ký ca này.</div>
-      ) : (
-        s.dishes.map((d) => <DishRow key={d.name} name={d.name} done={d.picked_up} total={d.registered} showDone={showDone} />)
-      )}
-    </div>
-  );
+function dishAccent(name: string): { fg: string; bg: string; bar: string; icon: keyof typeof I; tag: string } {
+  const tone = staffDishTone(name);
+  if (tone.key === "chay") return { fg: "#047857", bg: "#ECFDF5", bar: "#059669", icon: tone.icon, tag: "Chay" };
+  if (tone.key === "sub") return { fg: "#B45309", bg: "#FFFBEB", bar: "#D97706", icon: tone.icon, tag: "Thay thế" };
+  if (tone.key === "nuoc") return { fg: "#B45309", bg: "#FFFBEB", bar: "#D97706", icon: tone.icon, tag: "Món nước" };
+  if (tone.key === "khac") return { fg: "#475569", bg: "#F8FAFC", bar: "#64748B", icon: tone.icon, tag: "Khác" };
+  return { fg: "#4338CA", bg: "#EEF2FF", bar: "#4F46E5", icon: tone.icon, tag: "Mặn" };
 }
 
 function KitchenScreen() {
@@ -146,6 +30,8 @@ function KitchenScreen() {
   const [board, setBoard] = useState<KitchenBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [selectedShiftId, setSelectedShiftId] = useState<number | null>(null);
 
   const reload = useCallback(() => {
     setRefreshing(true);
@@ -153,14 +39,16 @@ function KitchenScreen() {
       (b) => {
         setBoard(b);
         setError(null);
+        setUpdatedAt(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }));
         setRefreshing(false);
       },
       (e) => {
-        setError((e as Error)?.message ?? "Không tải được bảng bếp");
+        setError(e?.message ?? "Không tải được bảng bếp — đang giữ số gần nhất");
         setRefreshing(false);
-      },
+      }
     );
   }, []);
+
   useEffect(() => {
     reload();
     const t = setInterval(reload, REFRESH_MS);
@@ -168,62 +56,219 @@ function KitchenScreen() {
   }, [reload]);
 
   const shifts = board?.shifts ?? [];
-  // Ca được tô đậm: ca đang mở quầy; ngoài giờ thì ca gần nhất chưa phát suất
-  // nào (bếp còn phải nấu). Hết cả ngày thì không tô ca nào — cả màn im lặng
-  // đúng với việc không còn gì phải làm.
-  const openIdx = shifts.findIndex((s) => s.window_open);
-  const leadIdx = openIdx >= 0 ? openIdx : shifts.findIndex((s) => s.picked_up === 0 && s.registered > 0);
-  const lead = leadIdx >= 0 ? shifts[leadIdx] : null;
-  const live = openIdx >= 0;
+  const defaultFocus =
+    shifts.find((s) => s.window_open) ??
+    shifts.find((s) => s.registered > 0 && s.picked_up < s.registered) ??
+    shifts[0] ??
+    null;
+  const focus: KitchenShift | null =
+    (selectedShiftId != null ? shifts.find((s) => s.meal_time_id === selectedShiftId) : null) ?? defaultFocus;
+
+  const focusRemain = focus ? Math.max(0, focus.registered - focus.picked_up) : 0;
+  const focusOver = focus ? Math.max(0, focus.picked_up - focus.registered) : 0;
 
   return (
-    <div style={{ height: "100%", background: "var(--bg-page)", display: "flex", flexDirection: "column" }}>
+    <div style={{ height: "100%", background: "var(--ge-sage)", display: "flex", flexDirection: "column" }}>
       <ScreenHeader
-        title="Bếp hôm nay"
-        subtitle={board ? `${shifts.length} ca phát trong ngày` : "Đang tải…"}
+        title="Bảng bếp hôm nay"
+        subtitle={updatedAt ? `Cập nhật lúc ${updatedAt} · tự làm mới 30s` : "Đang tải số liệu bếp…"}
         onBack={() => navigate("/ops")}
         right={
           <button
+            type="button"
             onClick={reload}
-            style={{ width: 38, height: 38, borderRadius: 11, border: "1px solid var(--border-subtle)", background: "var(--bg-surface)", color: refreshing ? "var(--teal-600)" : "var(--fg-1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+            title="Làm mới ngay"
+            style={{ width: 38, height: 38, borderRadius: 11, border: "1px solid var(--border-subtle)", background: "var(--bg-surface)", color: refreshing ? "var(--fd-wd-solid)" : "var(--fg-1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
           >
             <I.refresh size={19} />
           </button>
         }
       />
-      <div style={{ flex: 1, overflowY: "auto", padding: "16px 16px calc(var(--safe-bottom) + 24px)" }} className="no-scrollbar">
-        {error && <div style={{ ...cardS, color: "var(--danger-700)", fontSize: 13.5, marginBottom: 14 }}>{error}</div>}
 
-        {board && (
-          <div style={{ marginBottom: 14 }}>
-            <DayLeaf date={board.date} sub={live ? "Đang trong giờ phát" : "Ngoài giờ phát"} />
+      <div style={{ flex: 1, overflowY: "auto", padding: "14px 16px calc(var(--safe-bottom) + 28px)" }} className="no-scrollbar">
+        {error && (
+          <div style={{ marginBottom: 12, padding: "9px 12px", borderRadius: 12, background: "var(--warning-50)", border: "1px solid var(--warning-500)", color: "var(--warning-700)", fontSize: 12.5, fontWeight: 600 }}>
+            {error}
           </div>
         )}
 
-        {lead && (
-          <>
-            <LeadShift s={lead} live={live} />
-            <div style={{ marginTop: -14, padding: "24px 15px 10px", borderRadius: "0 0 20px 20px", background: "var(--fd-wd-card)", border: "1px solid var(--fd-wd-line-strong)", borderTop: "none" }}>
-              {lead.dishes.map((d) => (
-                <DishRow key={d.name} name={d.name} done={d.picked_up} total={d.registered} showDone={live} />
-              ))}
+        {board && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+            <DayLeaf date={board.date} sub={shifts.some((s) => s.window_open) ? "Đang mở quầy phát" : "Ngoài giờ phát"} />
+            <div style={{ textAlign: "right" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--fg-3)" }}>Cả ngày</div>
+              <div className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16, color: "var(--fd-wd-deep)" }}>
+                {n(board.total_picked_up)}
+                <span style={{ fontWeight: 600, color: "var(--fg-4)" }}>/{n(board.total_registered)}</span>
+              </div>
             </div>
-          </>
+          </div>
         )}
 
-        {shifts.map((s, i) => (i === leadIdx ? null : <QuietShift key={s.meal_time_id} s={s} />))}
+        {/* Chuyển nhanh giữa các ca trong ngày */}
+        {shifts.length > 1 && (
+          <div style={{ display: "flex", gap: 8, marginBottom: 12, overflowX: "auto" }} className="no-scrollbar">
+            {shifts.map((s) => {
+              const on = s.meal_time_id === focus?.meal_time_id;
+              return (
+                <button
+                  key={s.meal_time_id}
+                  type="button"
+                  onClick={() => setSelectedShiftId(s.meal_time_id)}
+                  style={{
+                    flex: "1 0 auto",
+                    padding: "8px 12px",
+                    borderRadius: 12,
+                    border: `1.5px solid ${on ? "var(--fd-wd-solid)" : "var(--ge-sage-line)"}`,
+                    background: on ? "var(--fd-wd-solid)" : "#ffffff",
+                    color: on ? "#ffffff" : "var(--fg-1)",
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                    <span style={{ fontWeight: 800, fontSize: 13 }}>{s.meal_time_name}</span>
+                    {s.window_open && (
+                      <span style={{ width: 7, height: 7, borderRadius: 999, background: on ? "#FDE047" : "var(--fd-accent-solid)" }} />
+                    )}
+                  </div>
+                  <div className="tnum" style={{ fontSize: 11.5, opacity: on ? 0.9 : 0.65, marginTop: 2 }}>
+                    {n(s.picked_up)}/{n(s.registered)} suất
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* CA TIÊU ĐIỂM: 2 KHỐI KPI LỚN [ĐÃ NHẬN] & [CÒN LẠI] CHUẨN PICKUP-LIVE SPARTRONICS */}
+        {focus && (
+          <section
+            style={{
+              background: "#ffffff",
+              borderRadius: 20,
+              border: "1px solid var(--fd-wd-line-strong)",
+              overflow: "hidden",
+              boxShadow: "var(--ge-shadow-card)",
+            }}
+          >
+            {/* Dải xanh trên cùng */}
+            <div
+              className="ge-dots"
+              style={{
+                ["--ge-dot-ink" as string]: "#ffffff",
+                ["--ge-dot-alpha" as string]: "18%",
+                padding: "14px 16px 16px",
+                background: "var(--fd-wd-solid)",
+                color: "#ffffff",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <div>
+                  <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17 }}>
+                    {focus.meal_time_name}
+                  </div>
+                  <div className="tnum" style={{ fontSize: 12, opacity: 0.82 }}>
+                    {focus.serve_window}
+                  </div>
+                </div>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    padding: "4px 10px",
+                    borderRadius: 999,
+                    background: focus.window_open ? "#FCD34D" : "rgba(255,255,255,0.18)",
+                    color: focus.window_open ? "#451A03" : "#ffffff",
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                  }}
+                >
+                  {focus.window_open ? "● Đang phát" : "Chưa / hết giờ phát"}
+                </span>
+              </div>
+
+              {/* 2 Ô SỐ LỚN: ĐÃ NHẬN vs CÒN LẠI */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 14 }}>
+                <div style={{ background: "rgba(255,255,255,0.14)", borderRadius: 14, padding: "11px 12px" }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.85, textTransform: "uppercase" }}>Đã phát</div>
+                  <div className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 28, lineHeight: 1.1, marginTop: 4 }}>
+                    {n(focus.picked_up)}
+                    <span style={{ fontSize: 15, fontWeight: 600, opacity: 0.78 }}>/{n(focus.registered)}</span>
+                  </div>
+                </div>
+                <div style={{ background: focusOver > 0 ? "rgba(252, 211, 77, 0.25)" : "rgba(255,255,255,0.14)", borderRadius: 14, padding: "11px 12px" }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.85, textTransform: "uppercase" }}>
+                    {focusOver > 0 ? "Vượt định mức" : "Còn lại"}
+                  </div>
+                  <div className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 28, lineHeight: 1.1, marginTop: 4, color: focusOver > 0 ? "#FDE047" : "#ffffff" }}>
+                    {focusOver > 0 ? `+${n(focusOver)}` : n(focusRemain)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Thanh tiến độ */}
+              <div style={{ height: 6, borderRadius: 999, background: "rgba(255,255,255,0.22)", overflow: "hidden", marginTop: 12 }}>
+                <div style={{ width: `${pct(focus.picked_up, focus.registered)}%`, height: "100%", background: focusOver > 0 ? "#FCD34D" : "#ffffff", transition: "width .3s" }} />
+              </div>
+            </div>
+
+            {/* Bảng chi tiết từng loại suất / món */}
+            <div style={{ padding: "12px 14px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: "var(--fg-3)", textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                Chi tiết theo loại suất / món ({focus.dishes.length})
+              </div>
+              {focus.dishes.length === 0 ? (
+                <div style={{ fontSize: 13, color: "var(--fg-3)", padding: "8px 0" }}>Ca này chưa có suất đăng ký.</div>
+              ) : (
+                focus.dishes.map((d) => {
+                  const tone = dishAccent(d.name);
+                  const Ic = I[tone.icon];
+                  const remain = Math.max(0, d.registered - d.picked_up);
+                  const over = Math.max(0, d.picked_up - d.registered);
+                  const p = pct(d.picked_up, d.registered);
+                  return (
+                    <div key={d.name} style={{ padding: "10px 12px", borderRadius: 14, background: tone.bg, border: `1px solid color-mix(in srgb, ${tone.fg} 20%, transparent)` }}>
+                      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                          <span style={{ color: tone.fg, display: "inline-flex", flexShrink: 0 }}>
+                            <Ic size={16} />
+                          </span>
+                          <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 14.5, color: "var(--fg-1)" }}>
+                            {d.name}
+                          </span>
+                        </div>
+                        <span className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15, color: tone.fg, flexShrink: 0 }}>
+                          {n(d.picked_up)}
+                          <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--fg-3)" }}>/{n(d.registered)}</span>
+                        </span>
+                      </div>
+                      <div style={{ height: 5, borderRadius: 999, background: "rgba(15, 23, 42, 0.08)", overflow: "hidden", marginTop: 8 }}>
+                        <div style={{ width: `${p}%`, height: "100%", borderRadius: 999, background: over > 0 ? "#D97706" : tone.bar }} />
+                      </div>
+                      <div className="tnum" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5, fontWeight: 700, marginTop: 5, color: "var(--fg-2)" }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <span style={{ padding: "1px 6px", borderRadius: 999, background: "#ffffff", color: tone.fg, fontSize: 10.5, fontWeight: 800 }}>
+                            {tone.tag}
+                          </span>
+                          <span>{p}% đã phát</span>
+                        </span>
+                        <span style={{ color: over > 0 ? "#B45309" : remain === 0 ? "#15803d" : "var(--fg-2)" }}>
+                          {over > 0 ? `Vượt +${n(over)} suất` : remain === 0 ? "Đã phát đủ" : `Còn ${n(remain)} suất`}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </section>
+        )}
 
         {board && shifts.length === 0 && (
-          <div style={{ fontSize: 14, color: "var(--fg-3)", paddingTop: 8 }}>Hôm nay không có ca phát cơm nào.</div>
-        )}
-
-        {board && (
-          <div className="tnum" style={{ display: "flex", justifyContent: "space-between", marginTop: 28, paddingTop: 12, borderTop: "1.5px solid var(--fg-1)", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15 }}>
-            <span>Cả ngày</span>
-            <span>
-              {board.total_picked_up}
-              <span style={{ fontWeight: 600, color: "var(--fg-4)" }}>/{board.total_registered}</span>
-            </span>
+          <div style={{ background: "#fff", borderRadius: 16, border: "1px solid var(--ge-sage-line)", padding: "24px 16px", textAlign: "center", fontSize: 14, color: "var(--fg-3)" }}>
+            Hôm nay không có ca phát cơm nào.
           </div>
         )}
       </div>

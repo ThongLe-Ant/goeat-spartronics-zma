@@ -6,16 +6,20 @@
 import type {
   BatchOrderInput,
   BatchOrderResult,
+  DailyChoiceEmployeeRow,
+  DailyChoiceImportReport,
+  DailyChoiceKind,
   ExtraPortionMealTime,
   ExtraPortionRow,
   ExtraPortionsData,
-  PortionSplit,
   RegistrationBoard,
   RegistrationOrder,
   RegistrationPick,
   RegistrationSaveResult,
   RegistrationShiftState,
   SaveExtraPortionInput,
+  ShiftChoiceStats,
+  ShiftMenuAvailability,
   StaffEmployeeHit,
   WeeklyMenuData,
 } from "../types";
@@ -189,8 +193,20 @@ export async function mockSaveRegistrations(employeeId: number, date: string, pi
   };
 }
 
-// ---- Suất phát sinh (Extra portions) ----------------------------------------
-const EXTRA_STORAGE_KEY = "goeat.extra_portions.v1";
+// ---- Đăng ký số lượng tổng (Toàn xưởng) + DS Chay / Thay thế ----------------
+const EXTRA_STORAGE_KEY = "goeat.extra_portions.v3";
+const CHOICE_STORAGE_KEY = "goeat.daily_choices.v1";
+
+/** Tỷ lệ % tự động gợi ý suất Thay thế theo cấu hình ca Spartronics (làm tròn lên). */
+const DEFAULT_SUB_PERCENT: Record<number, number> = {
+  1: 35, // Ca 1: 35% × 70 NV DS cố định = 25 suất mặc định
+  2: 20, // Ca 2: 20% × 70 NV = 14 suất mặc định
+  3: 10, // Ca 3: 10% × 70 NV = 7 suất mặc định
+};
+
+/** Danh sách thay thế cố định đang bật (Spartronics) & danh sách chay cố định. */
+const MOCK_FIXED_SUB_COUNT = 70;
+const MOCK_FIXED_VEG_COUNT = 0;
 
 export const MOCK_DEPARTMENTS = [
   "Sản xuất SMT",
@@ -200,6 +216,26 @@ export const MOCK_DEPARTMENTS = [
   "Chất lượng (QA/QC)",
   "Nhân sự & VP",
 ];
+
+const MOCK_VEG_POOL = [
+  { employee_code: "SP00108", full_name: "Lê Thị Kim Anh", department: "Sản xuất SMT" },
+  { employee_code: "SP00214", full_name: "Nguyễn Thị Bích Ngọc", department: "Lắp ráp" },
+  { employee_code: "SP00319", full_name: "Trần Thanh Hương", department: "Chất lượng (QA/QC)" },
+  { employee_code: "SP00422", full_name: "Phạm Minh Châu", department: "Lắp ráp" },
+  { employee_code: "SP00509", full_name: "Võ Thị Mỹ Duyên", department: "Sản xuất SMT" },
+  { employee_code: "SP00615", full_name: "Đặng Hoàng Yến", department: "Kho vận" },
+  { employee_code: "SP00731", full_name: "Huỳnh Thị Thu Trang", department: "Kỹ thuật" },
+  { employee_code: "SP00844", full_name: "Bùi Thị Thanh Tâm", department: "Sản xuất SMT" },
+  { employee_code: "SP00912", full_name: "Ngô Thị Khánh Linh", department: "Lắp ráp" },
+  { employee_code: "SP01025", full_name: "Đỗ Thị Ngọc Hân", department: "Nhân sự & VP" },
+  { employee_code: "SP01138", full_name: "Phan Thị Thuỷ Tiên", department: "Chất lượng (QA/QC)" },
+  { employee_code: "SP01247", full_name: "Dương Thị Hồng Nhung", department: "Lắp ráp" },
+  { employee_code: "SP01356", full_name: "Lý Thị Thanh Thảo", department: "Sản xuất SMT" },
+  { employee_code: "SP01469", full_name: "Mai Thị Phương Uyên", department: "Kho vận" },
+];
+
+type DailyChoiceStore = Record<string, DailyChoiceEmployeeRow[]>;
+const choiceKey = (date: string, kind: DailyChoiceKind, mealTimeId: number) => `${date}::${kind}::${mealTimeId}`;
 
 function loadExtraStore(): Record<string, ExtraPortionRow[]> {
   try {
@@ -219,6 +255,63 @@ function saveExtraStore(store: Record<string, ExtraPortionRow[]>) {
   }
 }
 
+function loadChoiceStore(): DailyChoiceStore {
+  try {
+    const raw = localStorage.getItem(CHOICE_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
+function saveChoiceStore(store: DailyChoiceStore) {
+  try {
+    localStorage.setItem(CHOICE_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    /* ignore */
+  }
+}
+
+function ensureSeededChoices(date: string): DailyChoiceStore {
+  const store = loadChoiceStore();
+  const k1 = choiceKey(date, "vegetarian", 1);
+  if (date === ymdVN() && store[k1] === undefined) {
+    store[k1] = MOCK_VEG_POOL.map((emp, idx) => ({
+      id: 9000 + idx,
+      employee_id: 500 + idx,
+      employee_code: emp.employee_code,
+      full_name: emp.full_name,
+      department: emp.department,
+      shift_name: "Ca 1",
+      dish_name: "Nấm xào sả ớt + đậu hũ hấp",
+    }));
+    saveChoiceStore(store);
+  }
+  return store;
+}
+
+function menuAvailabilityFor(date: string): Record<number, ShiftMenuAvailability> {
+  const isSun = dayKind(date) === "sun";
+  const out: Record<number, ShiftMenuAvailability> = {};
+  for (const mt of MEAL_TIMES) {
+    if (isSun) {
+      out[mt.id] = { hasVegetarian: false, hasSubstitution: false };
+      continue;
+    }
+    const dishes = dishesFor(date, mt.id);
+    const vegDish = dishes.find((d) => d.isVegetarian || (d.columnName ?? "").toLowerCase().includes("chay"));
+    const subDish = dishes.find((d) => d.kind === "substitute" || (d.columnName ?? "").toLowerCase().includes("thay thế"));
+    out[mt.id] = {
+      hasVegetarian: !!vegDish,
+      hasSubstitution: !!subDish,
+      vegetarianDishName: vegDish?.name ?? null,
+      substitutionDishName: subDish?.name ?? null,
+    };
+  }
+  return out;
+}
+
 function seedExtraFor(date: string): ExtraPortionRow[] {
   const isToday = date === ymdVN();
   if (!isToday) return [];
@@ -228,35 +321,16 @@ function seedExtraFor(date: string): ExtraPortionRow[] {
       date,
       mealTimeId: 1,
       mealTimeName: "Ca 1",
-      department: "",
-      quantityNewWorker: 2,
-      quantityExtra: 3,
-      total: 5,
-      picked: 1,
+      department: "Toàn xưởng",
+      quantityNewWorker: 0,
+      quantityExtra: 210,
+      total: 210,
+      picked: 182,
       pickedNewWorker: 0,
-      pickedGuest: 1,
-      remaining: 4,
-      details: { man: 3, chay: 1, thay_the: 1 },
-      note: "Khách đối tác tham quan",
-      lateReason: null,
-      afterCookLock: false,
-      updatedAt: new Date().toISOString(),
-    },
-    {
-      id: 102,
-      date,
-      mealTimeId: 2,
-      mealTimeName: "Ca 2",
-      department: "Sản xuất SMT",
-      quantityNewWorker: 3,
-      quantityExtra: 0,
-      total: 3,
-      picked: 0,
-      pickedNewWorker: 0,
-      pickedGuest: 0,
-      remaining: 3,
-      details: { man: 2, chay: 0, thay_the: 1 },
-      note: "Công nhân mới học việc",
+      pickedGuest: 182,
+      remaining: 28,
+      details: { man: 171, chay: 14, thay_the: 25 },
+      note: null,
       lateReason: null,
       afterCookLock: false,
       updatedAt: new Date().toISOString(),
@@ -265,21 +339,34 @@ function seedExtraFor(date: string): ExtraPortionRow[] {
 }
 
 export async function mockFetchExtraPortions(date: string): Promise<ExtraPortionsData> {
-  await delay(180);
+  await delay(160);
   const store = loadExtraStore();
   if (!store[date]) {
     store[date] = seedExtraFor(date);
     saveExtraStore(store);
   }
+  const choiceStore = ensureSeededChoices(date);
+  const menuAvailability = menuAvailabilityFor(date);
+
+  const shiftChoiceStats: Record<number, ShiftChoiceStats> = {};
+  for (const mt of MEAL_TIMES) {
+    const vegList = choiceStore[choiceKey(date, "vegetarian", mt.id)] ?? [];
+    const subList = choiceStore[choiceKey(date, "substitution", mt.id)] ?? [];
+    shiftChoiceStats[mt.id] = {
+      vegetarianCount: vegList.length,
+      substitutionCount: subList.length,
+      vegSubOverlapCount: 0,
+    };
+  }
+
   const mealTimes: ExtraPortionMealTime[] = MEAL_TIMES.map((mt) => {
-    // Giờ chốt bếp là 60 phút trước giờ bắt đầu ăn
     const [h, m] = mt.start_time.split(":").map(Number);
     const startMin = h * 60 + m;
     const lockMin = Math.max(0, startMin - 60);
     const lockH = String(Math.floor(lockMin / 60)).padStart(2, "0");
     const lockM = String(lockMin % 60).padStart(2, "0");
     const lockClock = `${lockH}:${lockM}`;
-    
+
     let locked = false;
     if (date < ymdVN()) {
       locked = true;
@@ -295,6 +382,9 @@ export async function mockFetchExtraPortions(date: string): Promise<ExtraPortion
       end_time: mt.end_time,
       locked,
       lockClock,
+      entryLocked: locked,
+      entryClock: mt.start_time,
+      default_substitution_percent: DEFAULT_SUB_PERCENT[mt.id] ?? null,
     };
   });
 
@@ -302,7 +392,149 @@ export async function mockFetchExtraPortions(date: string): Promise<ExtraPortion
     rows: store[date] || [],
     mealTimes,
     departments: MOCK_DEPARTMENTS,
+    shiftChoiceStats,
+    fixedSubstitutionCount: MOCK_FIXED_SUB_COUNT,
+    fixedVegetarianCount: MOCK_FIXED_VEG_COUNT,
+    menuAvailability,
   };
+}
+
+export async function mockFetchDailyChoiceList(
+  date: string,
+  kind: DailyChoiceKind,
+  mealTimeId?: number
+): Promise<DailyChoiceEmployeeRow[]> {
+  await delay(140);
+  const store = ensureSeededChoices(date);
+  if (mealTimeId) {
+    return store[choiceKey(date, kind, mealTimeId)] ?? [];
+  }
+  const all: DailyChoiceEmployeeRow[] = [];
+  for (const mt of MEAL_TIMES) {
+    all.push(...(store[choiceKey(date, kind, mt.id)] ?? []));
+  }
+  return all;
+}
+
+export async function mockImportDailyChoiceFile(input: {
+  file: File;
+  kind: DailyChoiceKind;
+  date: string;
+  mealTimeId?: number;
+  replaceExisting?: boolean;
+}): Promise<DailyChoiceImportReport> {
+  await delay(300);
+  const mtId = input.mealTimeId ?? 1;
+  const mt = MEAL_TIMES.find((m) => m.id === mtId);
+  const avail = menuAvailabilityFor(input.date)[mtId];
+  const dishName =
+    input.kind === "vegetarian"
+      ? avail?.vegetarianDishName ?? "Món chay"
+      : avail?.substitutionDishName ?? "Món thay thế";
+
+  const parsedRows: Array<{ code: string; name: string; dept: string }> = [];
+  const lowerName = input.file.name.toLowerCase();
+  if (lowerName.endsWith(".csv") || lowerName.endsWith(".txt")) {
+    const txt = await input.file.text();
+    const lines = txt
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (let i = 0; i < lines.length; i++) {
+      const cols = lines[i].split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
+      if (i === 0 && /mã|code|employee/i.test(cols[0] ?? "")) continue;
+      if (cols[0]) {
+        parsedRows.push({
+          code: cols[0],
+          name: cols[1] || `Nhân viên ${cols[0]}`,
+          dept: cols[2] && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(cols[2]) ? cols[2] : "Sản xuất SMT",
+        });
+      }
+    }
+  }
+
+  // Với file Excel (.xlsx/.xls) trong chế độ mock (không có backend XLSX parser),
+  // tạo danh sách mẫu thực tế để kiểm thử đầy đủ luồng import / xem DS / tự tính lại.
+  const incoming =
+    parsedRows.length > 0
+      ? parsedRows
+      : MOCK_VEG_POOL.slice(0, input.kind === "vegetarian" ? 8 : 6).map((e) => ({
+          code: e.employee_code,
+          name: e.full_name,
+          dept: e.department,
+        }));
+
+  const store = ensureSeededChoices(input.date);
+  const k = choiceKey(input.date, input.kind, mtId);
+  const prev = store[k] ?? [];
+  const removedCount = input.replaceExisting ? prev.length : 0;
+
+  const base = input.replaceExisting ? [] : [...prev];
+  const existingCodes = new Set(base.map((r) => r.employee_code.toUpperCase()));
+  let createdCount = 0;
+  let unchangedCount = 0;
+  let seq = Date.now();
+
+  for (const item of incoming) {
+    if (existingCodes.has(item.code.toUpperCase())) {
+      unchangedCount++;
+      continue;
+    }
+    existingCodes.add(item.code.toUpperCase());
+    base.push({
+      id: seq++,
+      employee_id: seq,
+      employee_code: item.code,
+      full_name: item.name,
+      department: item.dept,
+      shift_name: mt?.name ?? `Ca ${mtId}`,
+      dish_name: dishName,
+    });
+    createdCount++;
+  }
+
+  store[k] = base;
+  saveChoiceStore(store);
+
+  return {
+    kind: input.kind,
+    totalRows: incoming.length,
+    validRowCount: incoming.length,
+    errorRowCount: 0,
+    createdCount,
+    updatedCount: 0,
+    unchangedCount,
+    removedCount,
+    skippedCount: 0,
+    errors: [],
+    warnings: [],
+    preview: incoming.map((item, idx) => ({
+      row: idx + 2,
+      employee_code: item.code,
+      full_name: item.name,
+      meal_date: input.date,
+      status: "create",
+      detail: "Hợp lệ",
+      errors: [],
+      warnings: [],
+    })),
+  };
+}
+
+export async function mockDeleteDailyChoiceOrders(
+  orderIds: number[]
+): Promise<{ count: number; warnings?: string[] }> {
+  await delay(180);
+  const idSet = new Set(orderIds);
+  const store = loadChoiceStore();
+  let removed = 0;
+  for (const k of Object.keys(store)) {
+    const before = store[k].length;
+    store[k] = store[k].filter((r) => !idSet.has(r.id));
+    removed += before - store[k].length;
+  }
+  saveChoiceStore(store);
+  return { count: removed, warnings: [] };
 }
 
 export async function mockSaveExtraPortion(input: SaveExtraPortionInput): Promise<ExtraPortionRow> {

@@ -45,7 +45,7 @@ export function GreenHeader({
       style={{
         position: "relative",
         flexShrink: 0,
-        background: deep ? "var(--ge-header-deep)" : "var(--ge-header)",
+        background: deep ? "var(--ge-qr-bg)" : "var(--ge-header)",
         color: "#fff",
         overflow: "hidden",
       }}
@@ -61,7 +61,7 @@ export function GreenHeader({
           height: tall ? 200 : 170,
           pointerEvents: "none",
           backgroundImage:
-            "radial-gradient(circle at center, rgba(255, 255, 255, 0.35) 1.5px, transparent 1.6px)",
+            "radial-gradient(circle at center, rgba(255, 255, 255, 0.28) 1.1px, transparent 1.4px)",
           backgroundSize: "12px 12px",
           WebkitMaskImage:
             "radial-gradient(circle at 75% 25%, #000 0%, rgba(0, 0, 0, 0.4) 48%, transparent 72%)",
@@ -71,14 +71,14 @@ export function GreenHeader({
         }}
       />
 
-      {/* Lớp ánh sáng chéo từ dưới lên trên (Bottom-to-Top Diagonal Sheen) tạo chiều sâu quang học */}
+      {/* Ánh sáng nhẹ ở góc phải */}
       <div
         aria-hidden
         style={{
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(42deg, rgba(0, 0, 0, 0.25) 0%, transparent 42%, rgba(255, 255, 255, 0.10) 78%, rgba(226, 186, 93, 0.15) 100%)",
+            "radial-gradient(ellipse at 96% 0%, rgba(224, 255, 177, 0.22), transparent 39%)",
           pointerEvents: "none",
           zIndex: 1,
         }}
@@ -116,7 +116,7 @@ export function GreenHeader({
           <path
             d={
               tall
-                ? "M 0 64 C 75 74, 140 64, 210 32 C 270 5, 330 2, 390 12 L 390 84 L 0 84 Z"
+                ? "M 0 64 C 82 80, 148 55, 211 30 S 328 0, 390 12 L 390 84 L 0 84 Z"
                 : "M 0 30 C 70 40, 135 38, 200 19 C 265 1, 330 1, 390 6 L 390 44 L 0 44 Z"
             }
             fill="rgba(255, 255, 255, 0.11)"
@@ -125,7 +125,7 @@ export function GreenHeader({
           <path
             d={
               tall
-                ? "M 0 74 C 78 82, 145 72, 215 42 C 275 15, 334 11, 390 21 L 390 84 L 0 84 Z"
+                ? "M 0 74 C 86 89, 150 65, 216 40 S 328 9, 390 21 L 390 84 L 0 84 Z"
                 : "M 0 35 C 70 44, 135 43, 200 24 C 265 6, 330 6, 390 11 L 390 44 L 0 44 Z"
             }
             fill={waveFill}

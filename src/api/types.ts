@@ -489,14 +489,78 @@ export interface ExtraPortionMealTime {
   name: string;
   start_time: string;
   end_time: string;
+  is_next_day?: boolean;
   locked: boolean;
   lockClock: string;
+  lockClockNextDay?: boolean;
+  entryLocked?: boolean;
+  entryClock?: string;
+  entryClockNextDay?: boolean;
+  /** Tỷ lệ % tự điền suất Thay thế mặc định từ DS thay thế cố định (làm tròn lên). */
+  default_substitution_percent?: number | null;
+}
+
+export interface ShiftChoiceStats {
+  vegetarianCount: number;
+  substitutionCount: number;
+  vegSubOverlapCount?: number;
+}
+
+export interface ShiftMenuAvailability {
+  hasVegetarian: boolean;
+  hasSubstitution: boolean;
+  vegetarianDishName?: string | null;
+  substitutionDishName?: string | null;
 }
 
 export interface ExtraPortionsData {
   rows: ExtraPortionRow[];
   mealTimes: ExtraPortionMealTime[];
   departments: string[];
+  shiftChoiceStats?: Record<number, ShiftChoiceStats>;
+  fixedSubstitutionCount?: number;
+  fixedVegetarianCount?: number;
+  menuAvailability?: Record<number, ShiftMenuAvailability>;
+}
+
+export type DailyChoiceKind = "vegetarian" | "substitution";
+
+export interface DailyChoiceEmployeeRow {
+  id: number;
+  employee_id: number;
+  employee_code: string;
+  full_name?: string;
+  employee_name?: string;
+  department: string;
+  shift_name?: string;
+  meal_time_name?: string;
+  dish_name?: string;
+  food_item_name?: string;
+}
+
+export interface DailyChoiceImportReport {
+  kind: DailyChoiceKind;
+  totalRows: number;
+  validRowCount?: number;
+  errorRowCount: number;
+  createdCount: number;
+  updatedCount: number;
+  unchangedCount: number;
+  removedCount?: number;
+  skippedCount: number;
+  bulkSplitWarnings?: string[];
+  errors: Array<{ row?: number; message?: string; text?: string }>;
+  warnings?: Array<{ row?: number; message?: string; text?: string }>;
+  preview?: Array<{
+    row: number;
+    employee_code: string;
+    full_name: string;
+    meal_date: string;
+    status: "create" | "update" | "unchanged" | "error";
+    detail: string;
+    errors: string[];
+    warnings: string[];
+  }>;
 }
 
 export interface SaveExtraPortionInput {
@@ -547,13 +611,15 @@ export interface ZmaCanteenCatalog {
   order_lead_days?: number;
   /** Ngày nhận sớm nhất còn đặt được hôm nay (YYYY-MM-DD, lịch VN). */
   first_order_date?: string;
+  /** Thông báo khi thực đơn ăn sáng tuần đó đang ở trạng thái nháp. */
+  breakfast_draft_message?: string | null;
 }
 
 export interface ZmaPayOSPaymentLink {
   orderCode: number;
-  checkoutUrl: string;
-  qrCode: string;
-  paymentLinkId: string;
+  checkoutUrl?: string | null;
+  qrCode?: string | null;
+  paymentLinkId?: string;
   amount: number;
   accountNumber?: string;
   accountName?: string;
@@ -580,8 +646,8 @@ export interface ZmaCanteenOrder {
   pickup_date: string;
   pickup_time_slot: string | null;
   total_amount: number;
-  payment_method: "payos" | "payroll_deduction" | "cash_on_pickup" | "wallet" | "vietqr";
-  payment_status: "paid" | "pending" | "refunded";
+  payment_method: "payos" | "tingee" | "vietqr" | "wallet" | "payroll_deduction" | "cash_on_pickup";
+  payment_status: "paid" | "pending" | "refunded" | "cancelled";
   status: "confirmed" | "picked_up" | "cancelled";
   picked_up_at: string | null;
   dispenser_name: string | null;
@@ -592,10 +658,19 @@ export interface ZmaCanteenOrder {
   payment_link?: ZmaPayOSPaymentLink | null;
 }
 
+export interface ZmaCanteenOrderStatus {
+  id: number;
+  order_code: string;
+  total_amount: number;
+  payment_method: string;
+  payment_status: "paid" | "pending" | "refunded" | "cancelled";
+  status: "confirmed" | "picked_up" | "cancelled";
+}
+
 export interface CreateZmaCanteenOrderInput {
   pickup_date: string;
   pickup_time_slot?: string;
-  payment_method?: "payos" | "payroll_deduction" | "cash_on_pickup" | "wallet";
+  payment_method?: "payos";
   note?: string;
   items: {
     canteen_item_id: number;

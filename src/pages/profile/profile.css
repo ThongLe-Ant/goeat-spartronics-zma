@@ -1,0 +1,86 @@
+.profile-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--ge-sage-line);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--ge-shadow-card);
+}
+
+.profile-beam {
+  stroke-dasharray: 48 340;
+  animation: profile-trace 5s ease-in-out infinite;
+}
+@keyframes profile-trace {
+  from {
+    stroke-dashoffset: 48;
+  }
+  75%,
+  to {
+    stroke-dashoffset: -340;
+  }
+}
+
+.profile-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: linear-gradient(var(--fd-wd-slot), white);
+  padding: 0 16px 18px;
+}
+.profile-identity > div {
+  margin-top: -44px;
+}
+.profile-identity h1 {
+  font: 800 20px/1.35 var(--font-display);
+  text-align: center;
+  margin: 9px 0 7px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.profile-identity > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--fd-wd-track);
+  color: var(--fd-wd-deep);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.profile-field {
+  position: relative;
+  padding: 12px 0 12px 48px;
+}
+.profile-field + .profile-field {
+  border-top: 1px solid var(--border-subtle);
+}
+.profile-field dt {
+  color: var(--fg-3);
+  font-size: 12px;
+}
+.profile-field dt span {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--fd-wd-track);
+  color: var(--fd-wd-ink);
+}
+.profile-field:last-child dt span {
+  background: var(--go-blue-soft);
+  color: var(--go-blue-deep);
+}
+.profile-field dd {
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}

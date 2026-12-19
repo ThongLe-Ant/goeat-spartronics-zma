@@ -13,6 +13,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { I } from "@/components/icons";
 import { Btn, ScreenHeader, cardS } from "@/components/ui";
+import { CalendarDateStrip } from "@/components/calendar-date-strip";
 import StaffGuard from "@/components/staff-guard";
 import { EmployeePicker, TargetBanner } from "@/components/admin/employee-picker";
 import { DishSlot } from "@/components/ordering/dish-slot";
@@ -20,7 +21,7 @@ import { sortDishes } from "@/components/ordering/dish-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import { fetchRegistrationBoard, saveRegistrations } from "@/api/hr";
 import { useBootstrap } from "@/state/ordering";
-import { addDays, weekdayVN, ymdVN } from "@/lib/date-vn";
+import { addDays, ymdVN } from "@/lib/date-vn";
 import type { RegistrationBoard, RegistrationPick, StaffEmployeeHit } from "@/api/types";
 
 /** Cửa sổ ngày nhân sự hay đụng tới: 3 ngày đã qua + hôm nay + 10 ngày tới. */
@@ -73,6 +74,7 @@ function RegistrationsScreen() {
   }, [target, date]);
 
   useEffect(() => {
+    setSaving(false);
     if (!target) {
       loadSeq.current++;
       setStatus("idle");
@@ -124,8 +126,8 @@ function RegistrationsScreen() {
   return (
     <div style={{ height: "100%", background: "var(--bg-page)", display: "flex", flexDirection: "column" }}>
       <ScreenHeader
-        title="Sửa đăng ký"
-        subtitle={target ? (canEdit ? "Sửa được tới khi bữa ăn kết thúc" : "Chỉ xem — bạn không có quyền sửa") : "Chọn nhân viên cần sửa đăng ký"}
+        title="Đăng ký suất ăn"
+        subtitle={target ? (canEdit ? "Theo mốc khóa từng ca do hệ thống áp dụng" : "Chỉ xem — bạn không có quyền sửa") : "Chọn nhân viên cần xem hoặc sửa đăng ký"}
         onBack={() => navigate("/ops")}
         right={
           boot?.staff?.canProxy ? (
@@ -140,9 +142,31 @@ function RegistrationsScreen() {
         }
       />
 
-      {/* Segmented Switcher: Theo nhân viên vs Suất phát sinh */}
+      {/* Segmented Switcher: Số lượng tổng (mặc định) vs Theo nhân viên */}
       <div style={{ padding: "8px 16px 4px", background: "var(--bg-surface)", borderBottom: "1px solid var(--border-subtle)" }}>
         <div style={{ display: "flex", gap: 6, background: "var(--fd-wd-track)", padding: 3, borderRadius: 12 }}>
+          <button
+            type="button"
+            onClick={() => navigate("/admin/extra-portions", { replace: true })}
+            style={{
+              flex: 1,
+              padding: "7px 12px",
+              borderRadius: 9,
+              border: "none",
+              background: "transparent",
+              color: "var(--fg-2)",
+              fontSize: 12.5,
+              fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              cursor: "pointer",
+            }}
+          >
+            <I.users size={15} />
+            Số lượng tổng
+          </button>
           <button
             type="button"
             style={{
@@ -164,28 +188,6 @@ function RegistrationsScreen() {
           >
             <I.edit size={15} />
             Theo nhân viên
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/admin/extra-portions")}
-            style={{
-              flex: 1,
-              padding: "7px 12px",
-              borderRadius: 9,
-              border: "none",
-              background: "transparent",
-              color: "var(--fg-2)",
-              fontSize: 12.5,
-              fontWeight: 600,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-              cursor: "pointer",
-            }}
-          >
-            <I.users size={15} />
-            Suất phát sinh
           </button>
         </div>
       </div>
@@ -210,7 +212,7 @@ function RegistrationsScreen() {
                   font: "inherit",
                 }}
               >
-                Đăng ký phát sinh
+                Đăng ký số lượng tổng
               </button>
               .
             </p>
@@ -219,38 +221,8 @@ function RegistrationsScreen() {
           <>
             <TargetBanner name={target.full_name} sub={target.department ?? target.employee_code} verb={canEdit ? "Đang sửa đăng ký cho" : "Đang xem đăng ký của"} onChange={() => setTarget(null)} />
 
-            {/* Chọn ngày */}
-            <div className="no-scrollbar" style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 10 }}>
-              {DAY_WINDOW.map((d) => {
-                const on = d === date;
-                const today = d === ymdVN();
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setDate(d)}
-                    style={{
-                      flex: "0 0 auto",
-                      width: 52,
-                      padding: "7px 0 6px",
-                      borderRadius: 14,
-                      border: `1px solid ${on ? "var(--fd-wd-solid)" : today ? "#8FD3B0" : "var(--border-subtle)"}`,
-                      background: on ? "var(--fd-wd-solid)" : "var(--bg-surface)",
-                      color: on ? "var(--fd-wd-on-solid)" : d < ymdVN() ? "var(--fg-3)" : "var(--fg-2)",
-                      cursor: "pointer",
-                      font: "inherit",
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: 1,
-                    }}
-                  >
-                    <span style={{ fontSize: 10.5, fontWeight: 700, opacity: on ? 0.9 : 0.7 }}>{weekdayVN(d)}</span>
-                    <span className="tnum" style={{ fontSize: 15, fontWeight: 800, fontFamily: "var(--font-display)" }}>{d.slice(8, 10)}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {/* Chọn ngày đồng nhất toàn app (.ge-daynum) */}
+            <CalendarDateStrip dates={DAY_WINDOW} value={date} onChange={setDate} paddingBottom={10} />
 
             {status === "loading" && <LoadingBlock rows={2} />}
             {status === "error" && <ErrorBlock message={error ?? "Không tải được"} onRetry={() => void load()} />}
@@ -270,7 +242,7 @@ function RegistrationsScreen() {
                     const cur = board.orders[s.id];
                     const picked = pickOf(s.id);
                     const dishes = sortDishes(board.menus[s.id] ?? []);
-                    const locked = !canEdit || !!st?.locked;
+                    const locked = saving || !canEdit || !!st?.locked;
                     const legacy = cur != null && cur.menu_line_id === null;
                     return (
                       <section key={s.id} style={{ ...cardS, padding: 13, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -313,7 +285,7 @@ function RegistrationsScreen() {
                               <button
                                 type="button"
                                 onClick={() => setDraft((x) => ({ ...x, [s.id]: null }))}
-                                style={{ alignSelf: "flex-start", fontSize: 11.5, fontWeight: 700, color: "var(--fd-lock)", background: "transparent", border: "none", padding: "2px", cursor: "pointer", font: "inherit" }}
+                                style={{ alignSelf: "flex-start", fontSize: 11.5, fontWeight: 700, color: "var(--fd-lock)", background: "transparent", border: "none", padding: "8px 4px", minHeight: 36, cursor: "pointer" }}
                               >
                                 Bỏ suất ca này
                               </button>

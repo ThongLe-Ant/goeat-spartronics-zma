@@ -16,7 +16,7 @@ export default function Layout() {
       </AuthGate>
       <Toaster
         position="bottom-center"
-        containerStyle={{ bottom: 96 }}
+        containerStyle={{ bottom: "calc(var(--safe-bottom) + 96px)" }}
         toastOptions={{
           duration: 1900,
           style: {
@@ -29,7 +29,8 @@ export default function Layout() {
             maxWidth: "86vw",
             boxShadow: "0 12px 32px -8px rgba(0,0,0,0.4)",
           },
-          iconTheme: { primary: "var(--teal-300)", secondary: "var(--sand-900)" },
+          success: { iconTheme: { primary: "#89e5b9", secondary: "#073825" } },
+          error: { iconTheme: { primary: "#ffb8a9", secondary: "#6e2016" } },
         }}
       />
       <ScrollRestoration />

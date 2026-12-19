@@ -13,9 +13,9 @@ function DishName({ name, muted }: { name: string; muted: boolean }) {
   const head = { fontSize: 14, fontWeight: 700, letterSpacing: "-0.01em", fontFamily: "var(--font-display)", lineHeight: 1.25, transition: "color 160ms var(--ease-out)" } as const;
   return (
     <span style={{ display: "block", minWidth: 0 }}>
-      <span style={{ ...head, color: muted ? "var(--fg-3)" : "var(--fg-1)" }}>{main}</span>
+      <span style={{ ...head, color: muted ? "var(--fg-2)" : "var(--fg-1)" }}>{main}</span>
       {side && (
-        <span style={{ ...head, display: "block", marginTop: 1, fontSize: 12, fontWeight: 600, color: muted ? "var(--fg-4)" : "var(--fg-2)" }}>
+        <span style={{ ...head, display: "block", marginTop: 1, fontSize: 12, fontWeight: 600, color: muted ? "var(--fg-3)" : "var(--fg-2)" }}>
           + {side}
         </span>
       )}
@@ -72,10 +72,10 @@ export function DishSlot({
     padding: "8px 10px",
     borderRadius: 14,
     border: isNone ? "1.5px dashed var(--fg-4)" : isChosen ? "1.5px dashed var(--gold)" : "1.5px solid transparent",
-    background: isChosen ? "var(--bg-surface)" : "transparent",
+    background: isChosen ? "var(--ge-cream)" : "transparent",
     boxShadow: isChosen ? "0 1px 3px rgba(0, 0, 0, 0.04)" : "none",
     transition: "background 160ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out)",
-    opacity: (locked && !isChosen) || isNone ? 0.65 : 1,
+    opacity: isNone ? 0.8 : 1,
     font: "inherit",
   };
 
@@ -85,7 +85,7 @@ export function DishSlot({
       <span style={{ minWidth: 0, flex: 1 }}>
         <DishName name={dish.name} muted={!isChosen} />
         {tag && (
-          <span style={{ display: "block", marginTop: 1, fontSize: 11, fontWeight: 600, letterSpacing: "0.02em", color: isChosen ? (dish.isVegetarian ? "var(--fd-cat-chay-ink)" : "var(--fg-3)") : "var(--fg-4)" }}>
+          <span style={{ display: "block", marginTop: 1, fontSize: 11, fontWeight: 600, letterSpacing: "0.02em", color: isChosen && dish.isVegetarian ? "var(--fd-cat-chay-ink)" : "var(--fg-3)" }}>
             {tag}
           </span>
         )}

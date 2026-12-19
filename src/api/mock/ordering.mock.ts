@@ -28,7 +28,7 @@ export const MOCK_EMPLOYEE = {
   department: "Sản xuất — Line 3",
   position: "Công nhân vận hành",
   card_number: "0007248113",
-  avatar_url: "https://i.pravatar.cc/160?img=12",
+  avatar_url: null,
   zalo_phone: "0912 345 678",
 };
 

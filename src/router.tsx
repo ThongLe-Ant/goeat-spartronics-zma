@@ -6,12 +6,12 @@ import WeeklyPage from "@/pages/weekly";
 import QrTabPage from "@/pages/qr-tab";
 import QrScreenPage from "@/pages/qr-screen";
 import OrdersPage from "@/pages/orders";
+import CanteenPage from "@/pages/canteen";
 import ProfilePage from "@/pages/profile";
 import EditProfilePage from "@/pages/profile/edit";
 import OpsPage from "@/pages/ops";
 
 import ScanPage from "@/pages/admin/scan";
-import KitchenPage from "@/pages/admin/kitchen";
 import ManualPage from "@/pages/admin/manual";
 import TempCardPage from "@/pages/admin/temp-card";
 import ProxyPage from "@/pages/admin/proxy";
@@ -33,14 +33,15 @@ const router = createBrowserRouter(
         { path: "/qr", element: <QrTabPage />, handle: { nav: "emp" } },
         { path: "/qr/:day/:shift", element: <QrScreenPage />, handle: { back: true } },
         { path: "/orders", element: <OrdersPage />, handle: { nav: "emp" } },
-        { path: "/ops", element: <OpsPage />, handle: { nav: "emp" } },
+        { path: "/canteen", element: <CanteenPage />, handle: { nav: "emp" } },
+        { path: "/ops", element: <OpsPage />, handle: { back: true } },
         { path: "/profile", element: <ProfilePage />, handle: { nav: "emp" } },
         { path: "/profile/edit", element: <EditProfilePage />, handle: { back: true } },
 
         // ── Việc theo quyền (Quầy / Bếp & Báo cáo / Nhân sự) ──
         { path: "/admin", element: <Navigate to="/ops" replace /> },
         { path: "/admin/scan", element: <ScanPage />, handle: { back: true } },
-        { path: "/admin/kitchen", element: <KitchenPage />, handle: { back: true } },
+        { path: "/admin/kitchen", element: <Navigate to="/admin/report" replace /> },
         { path: "/admin/manual", element: <ManualPage />, handle: { back: true } },
         { path: "/admin/temp-card", element: <TempCardPage />, handle: { back: true } },
         { path: "/admin/proxy", element: <ProxyPage />, handle: { back: true } },

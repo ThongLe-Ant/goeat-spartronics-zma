@@ -9,12 +9,13 @@
 //  • LƯỢT TRƯỚC ĐÓ — chỉ để lần lại khi có tranh cãi, nên nó là dòng sổ: giờ,
 //    tên, kết quả. Xếp chồng chục cái thẻ màu chỉ làm màn hình ồn mà không ai
 //    đọc.
-import { I } from "@/components/icons";
+import { BeComMascot } from "@/components/be-com-mascot";
 
 export type ResultTone = "ok" | "warn" | "bad";
 
 export interface ResultView {
   tone: ResultTone;
+  wrongCounter?: boolean;
   /** Chuyện gì đã xảy ra, viết như người nói: "Đã phát", "Đã nhận rồi". */
   title: string;
   at: string;
@@ -38,7 +39,10 @@ export function LatestResult({ v }: { v: ResultView }) {
   return (
     <div style={{ borderRadius: 16, background: t.bg, border: `2px solid ${t.bd}`, padding: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-        <span style={{ width: 42, height: 42, borderRadius: 12, background: t.bd, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{v.tone === "ok" ? <I.checkCircle size={24} /> : <I.x size={22} />}</span>
+        <BeComMascot
+          size={48}
+          state={v.wrongCounter ? "wrong_counter" : v.tone === "ok" ? "success" : v.tone === "warn" ? "warning" : "error"}
+        />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17.5, letterSpacing: "-0.01em", color: t.fg }}>{v.title}</div>
           {v.shift && <div style={{ fontSize: 12.5, color: "var(--fg-2)", fontWeight: 600 }}>{v.shift}</div>}

@@ -1,7 +1,8 @@
 // GoEat ZMA — Hồ sơ nhân viên (giữ nguyên ngôn ngữ GreenHeader sang trọng, tách riêng Nghiệp vụ sang `/ops`).
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { AppImg, Btn } from "@/components/ui";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { Btn } from "@/components/ui";
 import { GreenHeader } from "@/components/green-header";
 import { I } from "@/components/icons";
 import { useBootstrap, useResetSession } from "@/state/ordering";
@@ -18,19 +19,19 @@ export default function ProfilePage() {
   const staffGroups = staffGroupsFor(boot?.staff);
 
   const account = [
-    { icon: "user", label: "Thông tin cá nhân", detail: emp?.employee_code, go: () => navigate("/profile/edit") },
-    { icon: "phone", label: "Số Zalo đã liên kết", detail: emp?.zalo_phone ?? "Chưa liên kết", go: () => toast("Liên kết qua số điện thoại Zalo") },
-    { icon: "ticket", label: "Thẻ nhận cơm", detail: emp?.card_number ?? emp?.employee_code, go: () => navigate("/qr") },
-    { icon: "receipt", label: "Lịch sử suất ăn", go: () => navigate("/orders") },
-    { icon: "bell", label: "Nhắc trước giờ chốt", go: () => toast("Cài đặt thông báo") },
-    { icon: "info", label: "Trợ giúp", go: () => toast("Liên hệ bếp / HR nhà máy") },
+    { icon: "user", tone: "teal", label: "Thông tin cá nhân", detail: emp?.employee_code, go: () => navigate("/profile/edit") },
+    { icon: "phone", tone: "blue", label: "Số Zalo đã liên kết", detail: emp?.zalo_phone ?? "Chưa liên kết", go: () => toast("Liên kết qua số điện thoại Zalo") },
+    { icon: "ticket", tone: "teal", label: "Thẻ nhận cơm", detail: emp?.card_number ?? emp?.employee_code, go: () => navigate("/qr") },
+    { icon: "receipt", tone: "orange", label: "Lịch sử suất ăn", go: () => navigate("/orders") },
+    { icon: "bell", tone: "orange", label: "Nhắc trước giờ chốt", go: () => toast("Cài đặt thông báo") },
+    { icon: "info", tone: "blue", label: "Trợ giúp", go: () => toast("Liên hệ bếp / HR nhà máy") },
   ];
 
   return (
     <div style={{ height: "100%", overflowY: "auto", background: "var(--ge-sage)" }} className="no-scrollbar">
       <GreenHeader pad={4}>
         <div style={{ display: "flex", alignItems: "center", gap: 14, paddingRight: 96 }}>
-          <AppImg src={emp?.avatar_url ?? ""} radius={999} style={{ width: 58, height: 58, flexShrink: 0, border: "2.5px solid rgba(255,255,255,0.85)" }} />
+          <ProfileAvatar src={emp?.avatar_url} size={58} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 19, letterSpacing: "-0.01em", color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               {emp?.full_name ?? "Đang tải…"}
@@ -67,7 +68,7 @@ export default function ProfilePage() {
               padding: "15px 16px",
               borderRadius: 18,
               border: "none",
-              background: "var(--fd-wd-solid)",
+              background: "var(--ge-action)",
               color: "var(--fd-wd-on-solid)",
               boxShadow: "0 14px 28px -18px rgba(20, 114, 76, 0.85)",
               cursor: "pointer",
@@ -82,7 +83,7 @@ export default function ProfilePage() {
               <span style={{ display: "block", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16 }}>
                 Nghiệp vụ nhà máy
               </span>
-              <span style={{ display: "block", fontSize: 12.5, opacity: 0.86, marginTop: 2 }}>
+              <span style={{ display: "block", fontSize: 12.5, opacity: 1, marginTop: 2 }}>
                 {staffGroups.map((g) => g.label).join(" · ")} ({staffItems.length} mục)
               </span>
             </span>
@@ -118,8 +119,10 @@ export default function ProfilePage() {
                   font: "inherit",
                 }}
               >
-                <Ico size={17} style={{ color: "var(--fg-4)", flexShrink: 0 }} />
-                <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, color: "var(--fg-1)" }}>{r.label}</span>
+                <span style={{ display: "grid", placeItems: "center", width: 32, height: 32, flexShrink: 0, borderRadius: 10, background: `var(--go-${r.tone}-soft)`, color: `var(--go-${r.tone}-deep)` }}>
+                  <Ico size={17} />
+                </span>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: "var(--fg-1)" }}>{r.label}</span>
                 {r.detail && <span className="tnum" style={{ fontSize: 13, color: "var(--fg-3)", flexShrink: 0 }}>{r.detail}</span>}
                 <I.chevR size={16} style={{ color: "var(--fg-4)", flexShrink: 0 }} />
               </button>

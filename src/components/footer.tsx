@@ -6,8 +6,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useRouteHandle } from "@/hooks";
-import { useBootstrap } from "@/state/ordering";
-import { hasStaffAccess } from "@/lib/staff-menu";
 import { I } from "./icons";
 
 interface Tab {
@@ -20,9 +18,9 @@ interface Tab {
 
 const EMP_TABS: Tab[] = [
   { id: "home", label: "Hôm nay", icon: "home", path: "/" },
-  { id: "weekly", label: "Đăng ký", icon: "calendar", path: "/weekly" },
+  { id: "weekly", label: "Thực đơn", icon: "calendar", path: "/weekly" },
   { id: "qr", label: "Mã QR", icon: "qr", path: "/qr", center: true },
-  { id: "orders", label: "Suất ăn", icon: "receipt", path: "/orders" },
+  { id: "canteen", label: "Căn-tin", icon: "cart", path: "/canteen" },
   { id: "profile", label: "Cá nhân", icon: "user", path: "/profile" },
 ];
 
@@ -69,7 +67,6 @@ export default function Footer() {
   const [handle] = useRouteHandle();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const boot = useBootstrap();
   const [pressedId, setPressedId] = useState<string | null>(null);
 
   const dockRef = useRef<HTMLDivElement>(null);
@@ -103,17 +100,11 @@ export default function Footer() {
     path === "/" ? pathname === path : pathname === path || pathname.startsWith(path + "/");
 
   const isQrActive = pathname === "/qr";
-  const isStaff = hasStaffAccess(boot?.staff);
 
-  // Phân chia tab: 2 tab bên trái, nút QR nổi ở giữa, 2 tab bên phải.
-  // Người có quyền vận hành (Quầy / Bếp / HR) thay ô thứ 4 thành "Nghiệp vụ" để mở 1 chạm.
+  // Cố định 5 tab cho mọi nhân viên: Hôm nay · Thực đơn · [QR] · Căn-tin · Cá nhân.
+  // Người có quyền vận hành/bếp/quầy mở tác vụ qua lối vào riêng theo quyền, không chiếm tab của công nhân.
   const leftTabs = EMP_TABS.slice(0, 2);
-  const rightTabs: Tab[] = isStaff
-    ? [
-        { id: "ops", label: "Nghiệp vụ", icon: "scan", path: "/ops" },
-        EMP_TABS[4],
-      ]
-    : EMP_TABS.slice(3, 5);
+  const rightTabs = EMP_TABS.slice(3, 5);
   const dockPath = getNotchedDockPath(dockWidth, 62, 24);
 
   return (
@@ -176,6 +167,8 @@ export default function Footer() {
           onPointerDown={() => setPressedId("qr")}
           onPointerUp={() => setPressedId(null)}
           onPointerLeave={() => setPressedId(null)}
+          onPointerCancel={() => setPressedId(null)}
+          aria-current={isQrActive ? "page" : undefined}
           aria-label="Mã QR nhận suất ăn"
           style={{
             position: "absolute",
@@ -186,8 +179,8 @@ export default function Footer() {
             height: 52,
             borderRadius: "50%",
             background: isQrActive
-              ? "linear-gradient(145deg, #0e6342 0%, #073a24 100%)"
-              : "linear-gradient(145deg, #189865 0%, #116b48 100%)",
+              ? "var(--ge-action)"
+              : "linear-gradient(145deg, #11b778, #057c50 74%)",
             color: "#ffffff",
             border: "2px solid rgba(255, 255, 255, 0.85)",
             cursor: "pointer",
@@ -216,7 +209,7 @@ export default function Footer() {
               width: 4,
               height: 4,
               borderRadius: 999,
-              background: "#14724c",
+              background: "var(--fd-wd-solid)",
               zIndex: 8,
             }}
           />
@@ -246,6 +239,8 @@ export default function Footer() {
                   onClick={() => navigate(t.path)}
                   onPointerDown={() => setPressedId(t.id)}
                   onPointerUp={() => setPressedId(null)}
+                  aria-current={on ? "page" : undefined}
+                  onPointerCancel={() => setPressedId(null)}
                   onPointerLeave={() => setPressedId(null)}
                   style={{
                     flex: 1,
@@ -259,9 +254,9 @@ export default function Footer() {
                     border: "none",
                     cursor: "pointer",
                     padding: "4px 0",
-                    color: on ? "#14724c" : "#475569",
+                    color: on ? "var(--fd-wd-solid)" : "#475569",
                     transform: isPressed ? "scale(0.92)" : "scale(1)",
-                    transition: "all 160ms ease",
+                    transition: "transform 160ms ease, color 160ms ease",
                     WebkitTapHighlightColor: "transparent",
                   }}
                 >
@@ -273,7 +268,7 @@ export default function Footer() {
                       lineHeight: 1,
                       letterSpacing: "-0.01em",
                       whiteSpace: "nowrap",
-                      color: on ? "#14724c" : "#475569",
+                      color: on ? "var(--fd-wd-solid)" : "#475569",
                     }}
                   >
                     {t.label}
@@ -283,7 +278,7 @@ export default function Footer() {
                       width: 4,
                       height: 4,
                       borderRadius: 999,
-                      background: on ? "#14724c" : "transparent",
+                      background: on ? "var(--fd-wd-solid)" : "transparent",
                       marginTop: 2,
                       transition: "background 160ms ease",
                     }}
@@ -309,6 +304,8 @@ export default function Footer() {
                   onClick={() => navigate(t.path)}
                   onPointerDown={() => setPressedId(t.id)}
                   onPointerUp={() => setPressedId(null)}
+                  aria-current={on ? "page" : undefined}
+                  onPointerCancel={() => setPressedId(null)}
                   onPointerLeave={() => setPressedId(null)}
                   style={{
                     flex: 1,
@@ -322,9 +319,9 @@ export default function Footer() {
                     border: "none",
                     cursor: "pointer",
                     padding: "4px 0",
-                    color: on ? "#14724c" : "#475569",
+                    color: on ? "var(--fd-wd-solid)" : "#475569",
                     transform: isPressed ? "scale(0.92)" : "scale(1)",
-                    transition: "all 160ms ease",
+                    transition: "transform 160ms ease, color 160ms ease",
                     WebkitTapHighlightColor: "transparent",
                   }}
                 >
@@ -336,7 +333,7 @@ export default function Footer() {
                       lineHeight: 1,
                       letterSpacing: "-0.01em",
                       whiteSpace: "nowrap",
-                      color: on ? "#14724c" : "#475569",
+                      color: on ? "var(--fd-wd-solid)" : "#475569",
                     }}
                   >
                     {t.label}
@@ -346,7 +343,7 @@ export default function Footer() {
                       width: 4,
                       height: 4,
                       borderRadius: 999,
-                      background: on ? "#14724c" : "transparent",
+                      background: on ? "var(--fd-wd-solid)" : "transparent",
                       marginTop: 2,
                       transition: "background 160ms ease",
                     }}

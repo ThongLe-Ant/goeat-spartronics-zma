@@ -12,7 +12,7 @@ export default function QrTabPage() {
   const { data, error, loading, reload } = usePickupCard();
   const today = ymdVN();
   return (
-    <div style={{ height: "100%", background: "var(--teal-700)", display: "flex", flexDirection: "column" }}>
+    <div style={{ height: "100%", background: "var(--ge-qr-bg)", display: "flex", flexDirection: "column" }}>
       {/* Chừa chỗ bên phải cho capsule của Zalo (nút … / thoát). */}
       <div style={{ flexShrink: 0, padding: "calc(var(--safe-top) + 12px) 16px 6px", paddingRight: 96 }}>
         <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 21, letterSpacing: "-0.01em", color: "#fff" }}>Thẻ nhận cơm</div>
@@ -20,7 +20,7 @@ export default function QrTabPage() {
           {weekdayFullVN(today)} · {dayMonth(today)}
         </div>
       </div>
-      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 24px", display: "flex", flexDirection: "column", alignItems: "center" }} className="no-scrollbar">
+      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px calc(var(--safe-bottom) + 112px)", display: "flex", flexDirection: "column", alignItems: "center" }} className="no-scrollbar">
         {data ? (
           <PickupCardBody card={data} onDark onGoWeekly={() => navigate("/weekly")} />
         ) : error ? (

@@ -8,12 +8,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { I } from "@/components/icons";
 import { ScreenHeader } from "@/components/ui";
+import { CalendarDateStrip } from "@/components/calendar-date-strip";
 import StaffGuard from "@/components/staff-guard";
 import { EmployeePicker, TargetBanner } from "@/components/admin/employee-picker";
 import { ProxyDayCard } from "@/components/admin/proxy-day-card";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import { useProxyWeek } from "@/state/proxy-ordering";
-import { dayKind, weekdayVN, weekRangeLabel, ymdVN } from "@/lib/date-vn";
+import { dayKind, weekRangeLabel, ymdVN } from "@/lib/date-vn";
 import { countPortions, useBootstrap } from "@/state/ordering";
 import type { StaffEmployeeHit } from "@/api/types";
 
@@ -63,8 +64,8 @@ function ProxyScreen() {
         right={
           boot?.staff?.canRegEdit ? (
             <button
-              onClick={() => navigate("/admin/registrations")}
-              title="Sửa đăng ký"
+              onClick={() => navigate("/admin/extra-portions")}
+              title="Đăng ký suất ăn"
               style={{ width: 38, height: 38, borderRadius: 11, border: "1px solid var(--border-subtle)", background: "var(--bg-surface)", color: "var(--fg-1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
             >
               <I.edit size={18} />
@@ -78,7 +79,7 @@ function ProxyScreen() {
           <>
             <EmployeePicker hint="Tìm theo mã nhân viên cho chắc — trùng tên là chuyện thường." onPick={setTarget} />
             <p style={{ margin: "16px 4px 0", fontSize: 13, lineHeight: 1.55, color: "var(--fg-3)" }}>
-              Đặt hộ đi đúng đường nhân viên tự đặt, nên vẫn theo <b>hạn chốt 48h</b>. Nếu ca đã quá hạn mà vẫn phải thêm/bỏ suất (điều tăng ca, nghỉ đột xuất) thì dùng <b>Sửa đăng ký</b>.
+              Đặt hộ đi đúng đường nhân viên tự đặt, nên vẫn theo <b>hạn chốt 48h</b>. Nếu ca đã quá hạn mà vẫn phải thêm/bỏ suất (điều tăng ca, nghỉ đột xuất) thì dùng <b>Đăng ký suất ăn</b>.
             </p>
           </>
         ) : (
@@ -117,39 +118,18 @@ function ProxyScreen() {
                   <span className="tnum" style={{ fontSize: 11.5, fontWeight: 600, color: "var(--fg-3)", whiteSpace: "nowrap" }}>{weekRangeLabel(days)}</span>
                 </div>
 
-                {/* Dải ngày T2…CN */}
-                <div className="no-scrollbar" style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 10 }}>
-                  {days.map((d) => {
-                    const on = d.date === day?.date;
-                    const n = Object.keys(d.orders).length;
-                    return (
-                      <button
-                        key={d.date}
-                        type="button"
-                        onClick={() => setActiveDate(d.date)}
-                        style={{
-                          flex: "0 0 auto",
-                          width: 52,
-                          padding: "7px 0 6px",
-                          borderRadius: 14,
-                          border: `1px solid ${on ? "var(--fd-wd-solid)" : "var(--border-subtle)"}`,
-                          background: on ? "var(--fd-wd-solid)" : "var(--bg-surface)",
-                          color: on ? "var(--fd-wd-on-solid)" : "var(--fg-2)",
-                          cursor: "pointer",
-                          font: "inherit",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          gap: 1,
-                        }}
-                      >
-                        <span style={{ fontSize: 10.5, fontWeight: 700, opacity: on ? 0.9 : 0.7 }}>{weekdayVN(d.date)}</span>
-                        <span className="tnum" style={{ fontSize: 15, fontWeight: 800, fontFamily: "var(--font-display)" }}>{d.date.slice(8, 10)}</span>
-                        <span style={{ width: 5, height: 5, borderRadius: 999, background: n > 0 ? (on ? "#fff" : "var(--fd-wd-solid)") : "transparent" }} />
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* Dải ngày T2…CN đồng nhất toàn app (.ge-daynum) */}
+                <CalendarDateStrip
+                  dates={days.map((d) => d.date)}
+                  value={day?.date ?? ""}
+                  onChange={setActiveDate}
+                  fit
+                  paddingBottom={10}
+                  dotOf={(ymd) => {
+                    const found = days.find((x) => x.date === ymd);
+                    return !!found && Object.keys(found.orders).length > 0;
+                  }}
+                />
 
                 {day ? (
                   <ProxyDayCard day={day} shifts={data.shifts} saving={saving} savedFlash={savedFlash} isCellLocked={isCellLocked} onToggle={toggleDish} onClear={clearCell} />

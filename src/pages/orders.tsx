@@ -3,8 +3,10 @@
 // 1. Header chuẩn: tiêu đề, chừa safe-area capsule Zalo, tab chuyển đổi Sắp tới / Lịch sử đã qua.
 // 2. Thẻ suất ăn phong cách DayCard: viền --fd-wd-line, góc bo 20px, tờ lịch đất nung, icon món theo loại (DishGlyph).
 // 3. Khung món chọn viền vàng đứt nét (đặc trưng Spartronics), nút bấm xanh lục bảo to rõ, đậm nét.
+import { BeComMascot } from "@/components/be-com-mascot";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ScreenHeader } from "@/components/ui";
 import { I } from "@/components/icons";
 import { DishGlyph } from "@/components/ordering/dish-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
@@ -41,20 +43,13 @@ export default function OrdersPage() {
 
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-page)" }}>
-      {/* 1. ĐẦU TRANG — ĐỒNG BỘ STYLE TRANG ĐẶT MÓN, CHỐNG ĐÈ CAPSULE ZALO */}
-      <div style={{ flexShrink: 0, padding: "calc(var(--safe-top) + 6px) 16px 10px", background: "var(--bg-surface)", borderBottom: "1px solid var(--fd-wd-line)" }}>
-        {/* Hàng 1: Tiêu đề đứng độc lập bên trái, chừa 96px an toàn cho capsule Zalo */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 30, paddingRight: 96 }}>
-          <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "-0.01em", color: "var(--fg-1)", whiteSpace: "nowrap" }}>
-            Suất ăn của tôi
-          </div>
-          <span className="tnum" style={{ fontSize: 11.5, fontWeight: 700, color: "var(--fd-wd-deep)" }}>
-            {upcoming.length} suất sắp tới
-          </span>
-        </div>
-
-        {/* Hàng 2: Tab chọn Sắp tới / Lịch sử đã qua */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
+      <ScreenHeader
+        title="Suất ăn của tôi"
+        subtitle={<span className="tnum">{upcoming.length} suất sắp tới</span>}
+        onBack={() => window.history.state?.idx > 0 ? navigate(-1) : navigate("/", { replace: true })}
+      />
+      <div style={{ flexShrink: 0, padding: "8px 16px", background: "var(--bg-surface)", borderBottom: "1px solid var(--fd-wd-line)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div role="tablist" style={{ display: "inline-flex", gap: 2, padding: 2, borderRadius: 999, background: "var(--fd-wd-track)", flexShrink: 0 }}>
             <button
               type="button"
@@ -134,7 +129,7 @@ export default function OrdersPage() {
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {upcoming.map((o) => (
-                <UpcomingCard key={`${o.meal_date}|${o.meal_time_id}`} o={o} today={today} onQr={() => navigate("/qr")} onEdit={() => navigate("/weekly")} />
+                <UpcomingCard key={`${o.meal_date}|${o.meal_time_id}`} o={o} today={today} onQr={() => navigate("/qr")} onEdit={() => navigate(`/weekly?date=${o.meal_date}&shift=${o.meal_time_id}`)} />
               ))}
             </div>
           )
@@ -275,28 +270,9 @@ function UpcomingCard({ o, today, onQr, onEdit }: { o: OrderHistoryItem; today: 
           <button
             type="button"
             onClick={onEdit}
-            className="ge-pickbtn"
-            style={{
-              flexShrink: 0,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 5,
-              minWidth: 86,
-              height: 38,
-              padding: "0 14px",
-              borderRadius: 999,
-              border: "1.5px solid var(--fd-wd-solid)",
-              background: "var(--fd-wd-slot)",
-              color: "var(--fd-wd-solid)",
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: "pointer",
-              font: "inherit",
-            }}
+            className="ge-change-meal"
           >
-            <I.swap size={13} sw={2.4} />
-            Đổi món
+            Đổi món <I.chevR size={14} sw={2.1} />
           </button>
         )}
       </div>
@@ -376,21 +352,7 @@ function PastCard({ o }: { o: OrderHistoryItem }) {
 function EmptyUpcoming({ onOrder }: { onOrder: () => void }) {
   return (
     <div style={{ textAlign: "center", padding: "48px 20px" }}>
-      <div
-        style={{
-          width: 58,
-          height: 58,
-          borderRadius: 999,
-          background: "var(--fd-wd-track)",
-          color: "var(--fd-wd-solid)",
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          marginBottom: 12,
-        }}
-      >
-        <I.utensils size={26} sw={1.8} />
-      </div>
+      <BeComMascot state="idle" size={94} className="mb-3" />
       <div style={{ fontSize: 16, fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--fg-1)" }}>
         Chưa có suất ăn sắp tới
       </div>
