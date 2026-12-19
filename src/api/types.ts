@@ -78,10 +78,12 @@ export interface PickupMeal {
   serve_window: string; // "11:30–12:30"
   open_from: string; // "HH:mm"
   open_to: string;
+  open_at_iso?: string;
+  close_at_iso?: string;
   food_name: string | null;
   entitlement: Entitlement;
   picked_up: boolean;
-  pickup_time: string | null; // ISO
+  pickup_time: string | null; // "HH:mm" hoặc ISO
 }
 export interface PickupCardData {
   date: string;

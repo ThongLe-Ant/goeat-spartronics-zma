@@ -14,21 +14,46 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+const DEFAULT_TIMEOUT_MS = 15_000;
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<T> {
   const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
   const headers: Record<string, string> = { Accept: "application/json" };
   if (init.body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: init.method ?? (init.body !== undefined ? "POST" : "GET"),
-    headers,
-    body: isFormData ? (init.body as FormData) : init.body !== undefined ? JSON.stringify(init.body) : undefined,
-    signal: init.signal,
-    // Bearer token tự ký, không dùng cookie (WebView Zalo là origin khác).
-    credentials: "omit",
-  });
+  const controller = new AbortController();
+  let timedOut = false;
+  const onParentAbort = () => controller.abort();
+  if (init.signal) {
+    if (init.signal.aborted) controller.abort();
+    else init.signal.addEventListener("abort", onParentAbort, { once: true });
+  }
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, init.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method: init.method ?? (init.body !== undefined ? "POST" : "GET"),
+      headers,
+      body: isFormData ? (init.body as FormData) : init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      signal: controller.signal,
+      // Bearer token tự ký, không dùng cookie (WebView Zalo là origin khác).
+      credentials: "omit",
+    });
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError(408, "Kết nối quá thời gian. Vui lòng kiểm tra mạng và thử lại.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    init.signal?.removeEventListener("abort", onParentAbort);
+  }
   const text = await res.text();
   let json: any = null;
   try {

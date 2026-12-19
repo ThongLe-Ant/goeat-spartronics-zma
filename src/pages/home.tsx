@@ -18,7 +18,7 @@ import { ShiftChips } from "@/components/ordering/shift-chips";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import type { WeeklyDay, WeeklyShift, ZmaCanteenCatalog, ZmaCanteenItem, ZmaCanteenOrder } from "@/api/types";
 import { getCanteenCatalog, getMyCanteenOrders } from "@/api/canteen";
-import { addDays, cutoffText, dayKind, dayMonth, hmToMin, hmVN, splitDishName, weekdayFullVN, weekdayVN, ymdVN } from "@/lib/date-vn";
+import { addDays, cutoffText, dayKind, dayMonth, formatPickupTime, hmToMin, hmVN, splitDishName, weekdayFullVN, weekdayVN, ymdVN } from "@/lib/date-vn";
 import { useMinuteClock } from "@/hooks";
 import { PICKUP_MINUTES } from "@/lib/serving-now";
 import { endMin, openMin } from "@/lib/shift-window";
@@ -166,9 +166,11 @@ export default function HomePage() {
         if (!alive) return;
         const firstOpen = c.first_order_date;
         if (firstOpen && firstOpen !== probeDate) {
-          void getCanteenCatalog(firstOpen).then((next) => {
-            if (alive) setCanteenCat(next);
-          });
+          void getCanteenCatalog(firstOpen)
+            .then((next) => {
+              if (alive) setCanteenCat(next);
+            })
+            .catch(() => {});
           return;
         }
         setCanteenCat(c);
@@ -517,7 +519,7 @@ export default function HomePage() {
                           >
                             <I.checkCircle size={17} sw={2.4} style={{ flexShrink: 0 }} />
                             <span>
-                              Đã nhận cơm lúc <strong className="tnum">{meal?.pickup_time ? hmVN(new Date(meal.pickup_time)) : "hôm nay"}</strong>. Chúc bạn ngon miệng!
+                              Đã nhận cơm lúc <strong className="tnum">{formatPickupTime(meal?.pickup_time) || "hôm nay"}</strong>. Chúc bạn ngon miệng!
                             </span>
                           </div>
                         ) : (

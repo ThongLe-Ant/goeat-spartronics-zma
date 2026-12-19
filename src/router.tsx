@@ -21,11 +21,55 @@ import ReportPage from "@/pages/admin/report";
 
 import NotFound from "@/pages/404";
 
+function RouteErrorFallback() {
+  return (
+    <div
+      style={{
+        height: "100dvh",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 24,
+        textAlign: "center",
+        background: "var(--ge-sage, #f4f7f5)",
+        color: "var(--fg-1, #18140e)",
+      }}
+    >
+      <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18 }}>
+        Đã xảy ra sự cố hiển thị
+      </div>
+      <div style={{ fontSize: 13.5, color: "var(--fg-3, #666)", marginTop: 8, maxWidth: 300, lineHeight: 1.5 }}>
+        Ứng dụng gặp lỗi không mong muốn. Vui lòng tải lại trang để tiếp tục sử dụng.
+      </div>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        style={{
+          marginTop: 18,
+          height: 44,
+          padding: "0 20px",
+          borderRadius: 12,
+          border: "none",
+          background: "var(--fd-wd-solid, #14724c)",
+          color: "#ffffff",
+          fontWeight: 700,
+          fontSize: 14,
+          cursor: "pointer",
+        }}
+      >
+        Tải lại ứng dụng
+      </button>
+    </div>
+  );
+}
+
 const router = createBrowserRouter(
   [
     {
       path: "/",
       element: <Layout />,
+      errorElement: <RouteErrorFallback />,
       children: [
         // ── Employee ──────────────────────────────
         { path: "/", element: <HomePage />, handle: { nav: "emp" } },

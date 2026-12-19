@@ -1,5 +1,6 @@
 // GoEat ZMA — Cổng API Căn-tin Pre-order (/api/zma/canteen/*).
 // Đồng bộ 100% hợp đồng với tanloc-spartronics; tự chuyển sang mock khi VITE_API_MODE=mock.
+import { Payment } from "zmp-sdk/apis";
 import { api } from "./client";
 import { API_MODE } from "./config";
 import type {
@@ -60,9 +61,50 @@ export async function cancelCanteenOrder(
   };
 }
 
-/** Kiểm tra trạng thái thanh toán chuyển khoản QR của đơn căn-tin. */
-export async function checkCanteenOrderStatus(orderId: number): Promise<ZmaCanteenOrderStatus> {
+/** Kiểm tra trạng thái thanh toán chuyển khoản QR của đơn căn-tin (kèm đồng bộ Zalo Checkout SDK). */
+export async function checkCanteenOrderStatus(
+  orderId: number,
+  zaloOrderId?: string
+): Promise<ZmaCanteenOrderStatus> {
   if (!live) return mockCheckCanteenOrderStatus(orderId);
-  const res = await api<{ data: ZmaCanteenOrderStatus }>(`/api/zma/canteen/orders/${orderId}/status`);
+  const query = zaloOrderId ? `?zalo_order_id=${encodeURIComponent(zaloOrderId)}` : "";
+  const res = await api<{ data: ZmaCanteenOrderStatus }>(
+    `/api/zma/canteen/orders/${orderId}/status${query}`
+  );
   return res.data;
+}
+
+/**
+ * Mở Checkout Popup chuyển khoản ngân hàng chuẩn Zalo Checkout SDK (Tích hợp tùy chỉnh).
+ * Zalo tự mở ứng dụng ngân hàng với sẵn STK, số tiền và nội dung từ chuỗi VietQR động.
+ * Nếu phiên bản Zalo cũ chưa hỗ trợ (-1404) hoặc đang chạy ngoài Zalo → trả `{ opened: false }`
+ * để app fallback sang màn hình QR nội bộ mà không gián đoạn luồng thanh toán.
+ */
+export async function openZaloBankCheckout(order: ZmaCanteenOrder): Promise<{
+  opened: boolean;
+  status?: "pay" | "close" | string;
+  zaloOrderId?: string;
+  unsupported?: boolean;
+}> {
+  const qrContent = order.payment_link?.qrCode?.trim();
+  if (!live || !qrContent) return { opened: false };
+  try {
+    const rs = (await Payment.openCheckoutPopup({
+      amount: Math.round(order.total_amount),
+      orderDescription: order.payment_link?.description || `Can tin ${order.order_code}`,
+      qrContent,
+      method: "BANK",
+    })) as {
+      status?: string;
+      orderId?: string | number;
+    } | null;
+    return {
+      opened: true,
+      status: rs?.status,
+      zaloOrderId: rs?.orderId != null ? String(rs.orderId) : undefined,
+    };
+  } catch (err: unknown) {
+    const code = (err as { code?: number } | null)?.code;
+    return { opened: false, unsupported: code === -1404 };
+  }
 }

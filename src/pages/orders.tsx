@@ -11,7 +11,7 @@ import { I } from "@/components/icons";
 import { DishGlyph } from "@/components/ordering/dish-icon";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import type { OrderHistoryItem, OrderingFoodItem } from "@/api/types";
-import { dayKind, dayMonth, hmVN, splitDishName, weekdayFullVN, ymdVN } from "@/lib/date-vn";
+import { dayKind, dayMonth, formatPickupTime, splitDishName, weekdayFullVN, ymdVN } from "@/lib/date-vn";
 import { useOrderHistory } from "@/state/pickup";
 
 type OrdersTab = "upcoming" | "past";
@@ -287,8 +287,9 @@ function PastCard({ o }: { o: OrderHistoryItem }) {
   const done = o.picked_up;
   const mockDish = { name: o.food_name, category: "man" } as OrderingFoodItem;
 
+  const pickupClock = formatPickupTime(o.pickup_time);
   const status = done
-    ? { ink: "var(--fd-wd-deep)", bg: "var(--fd-wd-track)", text: o.pickup_time ? hmVN(new Date(o.pickup_time)) : "Đã nhận", Ico: I.check }
+    ? { ink: "var(--fd-wd-deep)", bg: "var(--fd-wd-track)", text: pickupClock || "Đã nhận", Ico: I.check }
     : { ink: "var(--fg-3)", bg: "var(--bg-muted)", text: "Không nhận", Ico: I.x };
   const { Ico } = status;
 

@@ -6,19 +6,35 @@ import { useMinuteClock } from "@/hooks";
 import { I } from "./icons";
 import { QRCode } from "./qr-code";
 import type { PickupCardData, PickupMeal } from "@/api/types";
-import { dayMonth, hmVN, weekdayFullVN } from "@/lib/date-vn";
+import { dayMonth, formatPickupTime, hmVN, weekdayFullVN } from "@/lib/date-vn";
 
 type MealState = "done" | "open" | "soon" | "closed" | "no_portion";
-function mealState(m: PickupMeal, now: string): MealState {
+function mealState(m: PickupMeal, now: string, nowMs?: number): MealState {
   if (m.entitlement === "none") return "no_portion";
   if (m.picked_up) return "done";
+  if (m.open_at_iso && m.close_at_iso && nowMs !== undefined) {
+    const openMs = Date.parse(m.open_at_iso);
+    const closeMs = Date.parse(m.close_at_iso);
+    if (!Number.isNaN(openMs) && !Number.isNaN(closeMs)) {
+      if (nowMs < openMs) return "soon";
+      if (nowMs > closeMs) return "closed";
+      return "open";
+    }
+  }
   if (now < m.open_from) return "soon";
   if (m.open_to >= m.open_from && now > m.open_to) return "closed";
   return "open";
 }
 
 const STATE_LOOK: Record<MealState, { bg: string; fg: string; text: (m: PickupMeal) => string }> = {
-  done: { bg: "var(--success-50)", fg: "var(--success-700)", text: (m) => `Đã nhận${m.pickup_time ? " " + hmVN(new Date(m.pickup_time)) : ""}` },
+  done: {
+    bg: "var(--success-50)",
+    fg: "var(--success-700)",
+    text: (m) => {
+      const t = formatPickupTime(m.pickup_time);
+      return `Đã nhận${t ? " " + t : ""}`;
+    },
+  },
   open: { bg: "var(--fd-wd-track)", fg: "var(--fd-wd-deep)", text: () => "Đang phát" },
   soon: { bg: "var(--ge-cream)", fg: "var(--gold-deep)", text: (m) => `Mở từ ${m.open_from}` },
   closed: { bg: "color-mix(in srgb, var(--fd-lock) 8%, var(--bg-surface))", fg: "var(--fd-lock)", text: () => "Hết giờ phát" },
@@ -26,14 +42,14 @@ const STATE_LOOK: Record<MealState, { bg: string; fg: string; text: (m: PickupMe
 };
 
 /** Chọn 1 ca trọng tâm cần hiển thị ngay: Đang phát → Sắp mở gần nhất → Đã nhận gần nhất → Hết giờ gần nhất. */
-function pickPrimaryMeal(meals: PickupMeal[], now: string): PickupMeal | null {
+function pickPrimaryMeal(meals: PickupMeal[], now: string, nowMs: number): PickupMeal | null {
   if (meals.length === 0) return null;
-  const withState = meals.map((m) => ({ m, st: mealState(m, now) }));
+  const withState = meals.map((m) => ({ m, st: mealState(m, now, nowMs) }));
   const open = withState.find((x) => x.st === "open");
   if (open) return open.m;
   const soon = withState
     .filter((x) => x.st === "soon")
-    .sort((a, b) => a.m.open_from.localeCompare(b.m.open_from));
+    .sort((a, b) => (a.m.open_at_iso ?? a.m.open_from).localeCompare(b.m.open_at_iso ?? b.m.open_from));
   if (soon.length > 0) return soon[0].m;
   const done = withState.filter((x) => x.st === "done");
   if (done.length > 0) return done[done.length - 1].m;
@@ -42,8 +58,8 @@ function pickPrimaryMeal(meals: PickupMeal[], now: string): PickupMeal | null {
   return meals[0];
 }
 
-function MealRow({ meal, now, highlight = false }: { meal: PickupMeal; now: string; highlight?: boolean }) {
-  const st = mealState(meal, now);
+function MealRow({ meal, now, nowMs, highlight = false }: { meal: PickupMeal; now: string; nowMs: number; highlight?: boolean }) {
+  const st = mealState(meal, now, nowMs);
   const look = STATE_LOOK[st];
   return (
     <div
@@ -76,16 +92,18 @@ function MealRow({ meal, now, highlight = false }: { meal: PickupMeal; now: stri
 }
 
 export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: PickupCardData; onGoWeekly?: () => void; onDark?: boolean }) {
-  const now = hmVN(useMinuteClock());
+  const clock = useMinuteClock();
+  const now = hmVN(clock);
+  const nowMs = clock.getTime();
   const emp = card.employee;
   const [expanded, setExpanded] = useState(false);
 
-  const primaryMeal = useMemo(() => pickPrimaryMeal(card.meals, now), [card.meals, now]);
+  const primaryMeal = useMemo(() => pickPrimaryMeal(card.meals, now, nowMs), [card.meals, now, nowMs]);
   const otherMeals = useMemo(
     () => (primaryMeal ? card.meals.filter((m) => m.meal_time_id !== primaryMeal.meal_time_id) : []),
     [card.meals, primaryMeal],
   );
-  const primaryState = primaryMeal ? mealState(primaryMeal, now) : null;
+  const primaryState = primaryMeal ? mealState(primaryMeal, now, nowMs) : null;
   const sectionLabel =
     primaryState === "open"
       ? "Ca hiện tại"
@@ -156,7 +174,7 @@ export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: Pic
             </div>
           ) : (
             <>
-              <MealRow meal={primaryMeal} now={now} highlight />
+              <MealRow meal={primaryMeal} now={now} nowMs={nowMs} highlight />
 
               {otherMeals.length > 0 && (
                 <>
@@ -195,7 +213,7 @@ export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: Pic
                   {expanded && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 7, marginTop: 8 }}>
                       {otherMeals.map((m) => (
-                        <MealRow key={m.meal_time_id} meal={m} now={now} />
+                        <MealRow key={m.meal_time_id} meal={m} now={now} nowMs={nowMs} />
                       ))}
                     </div>
                   )}

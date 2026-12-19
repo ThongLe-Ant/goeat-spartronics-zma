@@ -19,9 +19,10 @@ import {
   createCanteenOrder,
   getCanteenCatalog,
   getMyCanteenOrders,
+  openZaloBankCheckout,
 } from "@/api/canteen";
 import type { ZmaCanteenCatalog, ZmaCanteenItem, ZmaCanteenOrder } from "@/api/types";
-import { addDays, dayMonth, hmVN, weekdayFullVN, weekdayVN, ymdVN } from "@/lib/date-vn";
+import { addDays, dayMonth, formatPickupTime, weekdayFullVN, weekdayVN, ymdVN } from "@/lib/date-vn";
 
 type SubTab = "menu" | "orders";
 
@@ -97,6 +98,9 @@ export default function CanteenPage() {
   const [pickupQrOrder, setPickupQrOrder] = useState<ZmaCanteenOrder | null>(null);
   const [checkingPay, setCheckingPay] = useState(false);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [confirmCancelOrder, setConfirmCancelOrder] = useState<ZmaCanteenOrder | null>(null);
+  const [checkoutUnsupported, setCheckoutUnsupported] = useState(false);
+  const zaloOrderIds = useRef<Record<number, string>>({});
 
   const catalogSeq = useRef(0);
 
@@ -298,6 +302,22 @@ export default function CanteenPage() {
   };
   const closeDetail = () => dismissDrawer(detailPanel.current, () => setDetailItem(null));
 
+  const launchZaloBankCheckout = useCallback(async (order: ZmaCanteenOrder, explicit = false) => {
+    const rs = await openZaloBankCheckout(order);
+    if (rs.zaloOrderId) {
+      zaloOrderIds.current[order.id] = rs.zaloOrderId;
+    }
+    if (rs.unsupported) {
+      setCheckoutUnsupported(true);
+      if (explicit) {
+        toast("Phiên bản Zalo hiện tại chưa hỗ trợ mở nhanh ngân hàng — bạn quét mã QR bên dưới nhé.");
+      }
+    } else if (explicit && !rs.opened) {
+      toast("Bạn quét mã QR hoặc sao chép số tài khoản bên dưới để thanh toán nhé.");
+    }
+    return rs;
+  }, []);
+
   const handleCheckout = async () => {
     if (submitting || catStatus !== "ready" || cartLines.length === 0 || !pickupDate) return;
     setSubmitting(true);
@@ -319,6 +339,9 @@ export default function CanteenPage() {
       setOrders((prev) => [order, ...prev.filter((x) => x.id !== order.id)]);
       setPayOrder(order);
       toast.success(`Đã tạo đơn ${order.order_code}`);
+      if (order.payment_status === "pending" && order.payment_link?.qrCode) {
+        void launchZaloBankCheckout(order);
+      }
     } catch (e: any) {
       toast.error(e?.message ?? "Không đặt được đơn căn-tin");
     } finally {
@@ -330,7 +353,7 @@ export default function CanteenPage() {
     async (orderId: number, manual = false) => {
       if (manual) setCheckingPay(true);
       try {
-        const st = await checkCanteenOrderStatus(orderId);
+        const st = await checkCanteenOrderStatus(orderId, zaloOrderIds.current[orderId]);
         setOrders((prev) =>
           prev.map((o) =>
             o.id === orderId
@@ -677,7 +700,7 @@ export default function CanteenPage() {
                 cancelling={cancellingId === order.id}
                 onOpenPay={() => setPayOrder(order)}
                 onOpenPickup={() => setPickupQrOrder(order)}
-                onCancel={() => void handleCancelOrder(order)}
+                onCancel={() => setConfirmCancelOrder(order)}
               />
             ))
           )}
@@ -1073,9 +1096,56 @@ export default function CanteenPage() {
         <PaymentQrModal
           order={payOrder}
           checking={checkingPay}
+          checkoutUnsupported={checkoutUnsupported}
+          onOpenZaloCheckout={() => void launchZaloBankCheckout(payOrder, true)}
           onCheck={() => void pollStatus(payOrder.id, true)}
           onClose={() => setPayOrder(null)}
         />
+      )}
+
+      {/* Hộp xác nhận hủy đơn căn-tin */}
+      {confirmCancelOrder && (
+        <div
+          onClick={() => cancellingId == null && setConfirmCancelOrder(null)}
+          style={{ position: "fixed", inset: 0, zIndex: 92, background: "rgba(15, 23, 42, 0.56)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}
+        >
+          <div
+            role="dialog"
+            aria-label="Xác nhận hủy đơn"
+            className="ge-reveal"
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 340, background: "#ffffff", borderRadius: 20, padding: 18 }}
+          >
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5, color: "var(--fg-1)" }}>
+              Xác nhận hủy đơn #{confirmCancelOrder.order_code}?
+            </div>
+            <div style={{ fontSize: 13.5, color: "var(--fg-3)", marginTop: 6, lineHeight: 1.5 }}>
+              Đơn nhận ngày <strong className="tnum">{dayMonth(confirmCancelOrder.pickup_date)}</strong> ({formatVND(confirmCancelOrder.total_amount)}) sẽ bị hủy và không thể khôi phục.
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+              <button
+                type="button"
+                disabled={cancellingId != null}
+                onClick={() => setConfirmCancelOrder(null)}
+                style={{ flex: 1, height: 42, borderRadius: 12, border: "1px solid var(--border-default)", background: "#ffffff", color: "var(--fg-2)", fontWeight: 700, fontSize: 13.5, cursor: "pointer" }}
+              >
+                Giữ đơn
+              </button>
+              <button
+                type="button"
+                disabled={cancellingId != null}
+                onClick={() => {
+                  const target = confirmCancelOrder;
+                  setConfirmCancelOrder(null);
+                  void handleCancelOrder(target);
+                }}
+                style={{ flex: 1, height: 42, borderRadius: 12, border: "none", background: "var(--danger-700)", color: "#ffffff", fontWeight: 700, fontSize: 13.5, cursor: "pointer" }}
+              >
+                {cancellingId === confirmCancelOrder.id ? "Đang hủy…" : "Hủy đơn"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal Mã QR nhận món đã thanh toán */}
@@ -1393,7 +1463,7 @@ function OrderCard({
     : isPaid
       ? { label: "Đã thanh toán", bg: "var(--ge-done-bg)", fg: "var(--ge-done-ink)" }
       : isPicked
-        ? { label: order.picked_up_at ? `Đã nhận ${hmVN(new Date(order.picked_up_at))}` : "Đã nhận", bg: "var(--fd-wd-track)", fg: "var(--fd-wd-deep)" }
+        ? { label: formatPickupTime(order.picked_up_at) ? `Đã nhận ${formatPickupTime(order.picked_up_at)}` : "Đã nhận", bg: "var(--fd-wd-track)", fg: "var(--fd-wd-deep)" }
         : { label: order.payment_status === "refunded" ? "Đã hủy · Đã hoàn tiền" : "Đã hủy", bg: "var(--bg-muted)", fg: "var(--fg-3)" };
 
   return (
@@ -1469,16 +1539,21 @@ function OrderCard({
 function PaymentQrModal({
   order,
   checking,
+  checkoutUnsupported,
+  onOpenZaloCheckout,
   onCheck,
   onClose,
 }: {
   order: ZmaCanteenOrder;
   checking: boolean;
+  checkoutUnsupported: boolean;
+  onOpenZaloCheckout: () => void;
   onCheck: () => void;
   onClose: () => void;
 }) {
   const link = order.payment_link;
   const paid = order.payment_status === "paid";
+  const cancelled = order.status === "cancelled";
 
   return (
     <div
@@ -1492,7 +1567,7 @@ function PaymentQrModal({
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "var(--fg-1)" }}>
-            {paid ? "Thanh toán thành công" : "Chuyển khoản QR"}
+            {paid ? "Thanh toán thành công" : cancelled ? "Đơn hàng đã hủy" : "Chuyển khoản QR"}
           </div>
           <button
             type="button"
@@ -1519,6 +1594,23 @@ function PaymentQrModal({
               style={{ marginTop: 18, width: "100%", height: 44, borderRadius: 12, border: "none", background: "var(--fd-wd-solid)", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
             >
               Hoàn tất
+            </button>
+          </div>
+        ) : cancelled ? (
+          <div style={{ textAlign: "center", padding: "20px 8px 8px" }}>
+            <BeComMascot state="warning" size={80} />
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, marginTop: 12, color: "var(--fg-1)" }}>
+              Đơn #{order.order_code} đã hết hạn hoặc bị hủy
+            </div>
+            <div style={{ fontSize: 13.5, color: "var(--fg-3)", marginTop: 6, lineHeight: 1.45 }}>
+              Vui lòng không chuyển khoản cho mã cũ. Bạn có thể tạo đơn mới nếu vẫn muốn đặt món.
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{ marginTop: 18, width: "100%", height: 44, borderRadius: 12, border: "none", background: "var(--fd-wd-solid)", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+            >
+              Đóng
             </button>
           </div>
         ) : (
@@ -1575,16 +1667,17 @@ function PaymentQrModal({
               )}
             </div>
 
-            {link?.checkoutUrl && (
-              <a
-                href={link.checkoutUrl}
-                target="_blank"
-                rel="noreferrer"
+            {link?.qrCode && !checkoutUnsupported && (
+              <button
+                type="button"
+                onClick={onOpenZaloCheckout}
                 style={{
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  height: 42,
+                  gap: 6,
+                  width: "100%",
+                  height: 44,
                   marginTop: 10,
                   borderRadius: 12,
                   border: "1px solid var(--fd-wd-line-strong)",
@@ -1592,11 +1685,13 @@ function PaymentQrModal({
                   color: "var(--fd-wd-deep)",
                   fontWeight: 700,
                   fontSize: 13.5,
-                  textDecoration: "none",
+                  cursor: "pointer",
+                  font: "inherit",
                 }}
               >
-                Mở trang thanh toán
-              </a>
+                <I.bank size={16} />
+                Mở app ngân hàng (Zalo Checkout)
+              </button>
             )}
 
             <button

@@ -23,10 +23,10 @@ const LINK_HINT: Partial<Record<string, string>> = {
 function formatAuthError(e: unknown, fallback: string): string {
   const c = authErrorCode(e);
   if (c && LINK_HINT[c]) return LINK_HINT[c]!;
-  // Xử lý object lỗi từ zmp-sdk khi người dùng bấm Từ chối / Huỷ cấp quyền SĐT.
+  // Xử lý object lỗi từ zmp-sdk khi người dùng bấm Từ chối / Huỷ cấp quyền SĐT hoặc lỗi phiên Zalo.
   if (e && typeof e === "object") {
     const code = (e as { code?: number }).code;
-    if (code === -2002 || code === -2003) {
+    if (code === -2002 || code === -2003 || code === -201 || code === -202 || code === -1401) {
       return "Bạn chưa cấp quyền chia sẻ số điện thoại. Bấm nút bên dưới và chọn Cho phép để tiếp tục.";
     }
     const msg = (e as { message?: unknown }).message;
@@ -151,6 +151,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
               <Btn full size="lg" style={{ marginTop: 14 }} disabled={busy} onClick={login} icon={<I.phone size={18} />}>
                 {busy ? "Đang xác thực…" : "Cho phép & đăng nhập bằng Zalo"}
               </Btn>
+              <div style={{ fontSize: 11.5, color: "var(--fg-3)", marginTop: 10, lineHeight: 1.45, textAlign: "center" }}>
+                Bằng việc tiếp tục, bạn đồng ý Điều khoản sử dụng GoEat và có thể thu hồi quyền chia sẻ SĐT bất cứ lúc nào trong cài đặt Zalo.
+              </div>
             </>
           )}
         </div>

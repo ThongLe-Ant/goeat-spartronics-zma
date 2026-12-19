@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import toast from "react-hot-toast";
-import { Btn, ScreenHeader } from "@/components/ui";
+import { ScreenHeader } from "@/components/ui";
 import { I } from "@/components/icons";
 import { useBootstrap } from "@/state/ordering";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -118,24 +117,15 @@ export default function EditProfilePage() {
           style={{
             display: "flex",
             gap: 8,
-            margin: "0 4px 16px",
+            margin: "0 4px",
             fontSize: 12.5,
             color: "var(--fg-3)",
+            lineHeight: 1.5,
           }}
         >
           <I.info size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-          Nếu thông tin chưa đúng, hãy báo phòng Nhân sự. Hồ sơ sẽ tự đồng bộ
-          sau khi cập nhật.
+          Nếu thông tin hoặc số điện thoại liên kết chưa đúng, hãy báo phòng Nhân sự để cập nhật. Hồ sơ sẽ tự đồng bộ trên GoEat.
         </p>
-        <Btn
-          full
-          size="lg"
-          variant="soft"
-          icon={<I.phone size={18} />}
-          onClick={() => toast("Tính năng liên kết lại số Zalo chưa khả dụng.")}
-        >
-          Liên kết lại số Zalo
-        </Btn>
       </div>
     </div>
   );

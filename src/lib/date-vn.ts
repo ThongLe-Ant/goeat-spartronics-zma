@@ -10,6 +10,20 @@ export const ymdVN = (d: Date = new Date()) => ymdFmt.format(d);
 /** HH:mm theo giờ VN. */
 export const hmVN = (d: Date = new Date()) => hmFmt.format(d);
 
+/**
+ * Định dạng an toàn giờ nhận cơm từ API (có thể là "HH:mm", "HH:mm:ss" hoặc chuỗi ISO).
+ * Trả chuỗi rỗng nếu rỗng / không hợp lệ — không bao giờ ném RangeError.
+ */
+export function formatPickupTime(raw?: string | null): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  const hmMatch = trimmed.match(/^(\d{1,2}:\d{2})(?::\d{2})?$/);
+  if (hmMatch) return hmMatch[1].padStart(5, "0");
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return hmVN(parsed);
+}
+
 /** Cộng n ngày vào chuỗi YYYY-MM-DD (thuần lịch, không dính múi giờ). */
 export function addDays(ymd: string, n: number): string {
   const [y, m, d] = ymd.split("-").map(Number);
