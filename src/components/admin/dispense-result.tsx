@@ -36,24 +36,22 @@ const TONE: Record<ResultTone, { bg: string; bd: string; fg: string }> = {
 export function LatestResult({ v }: { v: ResultView }) {
   const t = TONE[v.tone];
   return (
-    <div style={{ borderRadius: 16, background: t.bg, border: `1px solid ${t.bd}`, padding: 15 }}>
+    <div style={{ borderRadius: 16, background: t.bg, border: `2px solid ${t.bd}`, padding: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-        <span style={{ width: 40, height: 40, borderRadius: 12, background: t.bd, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{v.tone === "ok" ? <I.checkCircle size={24} /> : <I.x size={22} />}</span>
+        <span style={{ width: 42, height: 42, borderRadius: 12, background: t.bd, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{v.tone === "ok" ? <I.checkCircle size={24} /> : <I.x size={22} />}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17.5, letterSpacing: "-0.01em", color: t.fg }}>{v.title}</div>
-          {v.shift && <div style={{ fontSize: 12.5, color: "var(--fg-3)" }}>{v.shift}</div>}
+          {v.shift && <div style={{ fontSize: 12.5, color: "var(--fg-2)", fontWeight: 600 }}>{v.shift}</div>}
         </div>
         <span className="tnum" style={{ fontSize: 12.5, color: "var(--fg-3)", flexShrink: 0 }}>{v.at}</span>
       </div>
 
-      <div style={{ marginTop: 11, display: "flex", flexDirection: "column", gap: 3 }}>
-        {/* Lượt bị từ chối có thể không tra ra được ai — khi đó bỏ hẳn dòng tên
-            thay vì in một gạch ngang, vì gạch ngang chỉ làm người đọc dừng lại. */}
+      <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 4 }}>
         {(v.name || v.code) && (
-          <div style={{ fontWeight: 700, fontSize: 16 }}>
+          <div style={{ fontWeight: 800, fontSize: 17, color: "var(--fg-1)" }}>
             {v.name}
             {v.code && (
-              <span className="tnum" style={{ color: "var(--fg-3)", fontWeight: 500, fontSize: 12.5, marginLeft: v.name ? 7 : 0 }}>
+              <span className="tnum" style={{ color: "var(--fg-3)", fontWeight: 600, fontSize: 13, marginLeft: v.name ? 7 : 0 }}>
                 {v.code}
               </span>
             )}
@@ -61,12 +59,12 @@ export function LatestResult({ v }: { v: ResultView }) {
         )}
         {v.dept && <div style={{ fontSize: 12.5, color: "var(--fg-3)" }}>{v.dept}</div>}
         {v.dish && (
-          <div style={{ fontSize: 14.5, marginTop: 2 }}>
-            <span style={{ color: "var(--fg-3)" }}>Món: </span>
+          <div style={{ fontSize: 16.5, marginTop: 4, color: "var(--fg-1)" }}>
+            <span style={{ color: "var(--fg-3)", fontSize: 13 }}>Món: </span>
             <b>{v.dish}</b>
           </div>
         )}
-        {v.detail && <div style={{ fontSize: 13, color: t.fg, marginTop: 3, lineHeight: 1.45 }}>{v.detail}</div>}
+        {v.detail && <div style={{ fontSize: 13.5, fontWeight: 700, color: t.fg, marginTop: 4, lineHeight: 1.45 }}>{v.detail}</div>}
       </div>
     </div>
   );

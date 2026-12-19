@@ -454,3 +454,151 @@ export interface TempCardIssueResult {
   cards: TempCard[];
   message: string;
 }
+
+// ---- Suất phát sinh (/api/zma/staff/extra-portions) ------------------------
+export interface PortionSplit {
+  man: number;
+  chay: number;
+  thay_the: number;
+}
+
+export interface ExtraPortionRow {
+  id: number;
+  date: string;
+  mealTimeId: number;
+  mealTimeName: string;
+  department: string;
+  quantityNewWorker: number;
+  quantityExtra: number;
+  total: number;
+  picked: number;
+  pickedNewWorker: number;
+  pickedGuest: number;
+  remaining: number;
+  details: PortionSplit;
+  note: string | null;
+  lateReason: string | null;
+  afterCookLock: boolean;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+  updatedAt: string;
+}
+
+export interface ExtraPortionMealTime {
+  id: number;
+  name: string;
+  start_time: string;
+  end_time: string;
+  locked: boolean;
+  lockClock: string;
+}
+
+export interface ExtraPortionsData {
+  rows: ExtraPortionRow[];
+  mealTimes: ExtraPortionMealTime[];
+  departments: string[];
+}
+
+export interface SaveExtraPortionInput {
+  date: string;
+  mealTimeId: number;
+  department: string;
+  quantityNewWorker: number;
+  quantityExtra: number;
+  details?: PortionSplit | null;
+  note?: string | null;
+  lateReason?: string | null;
+}
+
+// ---- Căn-tin Pre-order & PayOS (/api/zma/canteen/*) ------------------------
+export interface ZmaCanteenCategory {
+  id: number;
+  code: string;
+  name: string;
+  icon: string | null;
+  sort_order: number;
+  active: string;
+}
+
+export interface ZmaCanteenItem {
+  id: number;
+  category_id: number;
+  category_code: string;
+  category_name: string;
+  code: string;
+  name: string;
+  description: string | null;
+  price: number;
+  unit: string;
+  image_url: string | null;
+  daily_quota: number | null;
+  ordered_count?: number;
+  remaining_quota?: number | null;
+  is_sold_out?: boolean;
+  available_days: number[];
+  active: string;
+  sort_order: number;
+}
+
+export interface ZmaCanteenCatalog {
+  categories: ZmaCanteenCategory[];
+  items: ZmaCanteenItem[];
+  /** Căn-tin nhận đặt trước bao nhiêu ngày (cấu hình canteen.order_lead_days). */
+  order_lead_days?: number;
+  /** Ngày nhận sớm nhất còn đặt được hôm nay (YYYY-MM-DD, lịch VN). */
+  first_order_date?: string;
+}
+
+export interface ZmaPayOSPaymentLink {
+  orderCode: number;
+  checkoutUrl: string;
+  qrCode: string;
+  paymentLinkId: string;
+  amount: number;
+  accountNumber?: string;
+  accountName?: string;
+  bin?: string;
+  description?: string;
+  status?: string;
+}
+
+export interface ZmaCanteenOrderItem {
+  id: number;
+  canteen_item_id: number;
+  item_name: string;
+  unit_price: number;
+  quantity: number;
+  subtotal: number;
+  unit?: string;
+  image_url?: string | null;
+}
+
+export interface ZmaCanteenOrder {
+  id: number;
+  order_code: string;
+  employee_id: number;
+  pickup_date: string;
+  pickup_time_slot: string | null;
+  total_amount: number;
+  payment_method: "payos" | "payroll_deduction" | "cash_on_pickup" | "wallet" | "vietqr";
+  payment_status: "paid" | "pending" | "refunded";
+  status: "confirmed" | "picked_up" | "cancelled";
+  picked_up_at: string | null;
+  dispenser_name: string | null;
+  dispensed_by: string | null;
+  note?: string | null;
+  created_at: string;
+  items: ZmaCanteenOrderItem[];
+  payment_link?: ZmaPayOSPaymentLink | null;
+}
+
+export interface CreateZmaCanteenOrderInput {
+  pickup_date: string;
+  pickup_time_slot?: string;
+  payment_method?: "payos" | "payroll_deduction" | "cash_on_pickup" | "wallet";
+  note?: string;
+  items: {
+    canteen_item_id: number;
+    quantity: number;
+  }[];
+}

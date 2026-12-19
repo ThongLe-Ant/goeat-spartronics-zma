@@ -30,20 +30,26 @@ export function useProxyWeek(employeeId: number | null) {
   const [saving, setSaving] = useState<Record<string, true>>({});
   const [savedFlash, setSavedFlash] = useState<Record<string, number>>({});
 
-  // Hàng đợi ghi tuần tự: server có unique (employee, date, meal_time) nên hai
-  // lần chạm nhanh vào cùng ô phải đến server theo đúng thứ tự.
+  // Hàng đợi ghi tuần tự + epoch chặn phản hồi cũ khi đổi nhân viên nhanh.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const loadSeq = useRef(0);
+  const activeEmpRef = useRef<number | null>(employeeId);
+  activeEmpRef.current = employeeId;
 
   const load = useCallback(
     async (silent = false) => {
       if (!employeeId) return;
+      const seq = ++loadSeq.current;
+      const empId = employeeId;
       if (!silent) setStatus("loading");
       try {
-        const d = await fetchProxyWeekMenu(employeeId);
+        const d = await fetchProxyWeekMenu(empId);
+        if (seq !== loadSeq.current || activeEmpRef.current !== empId) return;
         setData(d);
         setStatus("ready");
         setError(null);
       } catch (e: any) {
+        if (seq !== loadSeq.current || activeEmpRef.current !== empId) return;
         if (!silent) {
           setStatus("error");
           setError(e?.message ?? "Không tải được thực đơn của nhân viên này");
@@ -53,9 +59,9 @@ export function useProxyWeek(employeeId: number | null) {
     [employeeId],
   );
 
-  // Đổi người là đổi hẳn dữ liệu — xoá sạch trước khi nạp, đừng để lịch của
-  // người trước còn nằm trên màn hình dù chỉ một nhịp.
+  // Đổi người là đổi hẳn dữ liệu — tăng epoch + xoá sạch trước khi nạp.
   useEffect(() => {
+    loadSeq.current++;
     setData(null);
     setSaving({});
     setSavedFlash({});
@@ -88,14 +94,16 @@ export function useProxyWeek(employeeId: number | null) {
       );
       setSaving((s) => ({ ...s, [k]: true }));
 
+      const empId = employeeId;
       const run = async () => {
         try {
           const res = await proxyBatchOrder(
-            employeeId,
+            empId,
             next == null
               ? { ordersToSave: [], ordersToDelete: [{ meal_date: day.date, meal_time_id: shiftId }] }
               : { ordersToSave: [{ meal_date: day.date, meal_time_id: shiftId, menu_line_id: next }], ordersToDelete: [] },
           );
+          if (activeEmpRef.current !== empId) return;
           if (res.noPortion?.some((c) => c.meal_date === day.date && c.meal_time_id === shiftId)) {
             setData((cur) => (cur ? patchDay(cur, day.date, (d) => ({ ...d, entitlements: { ...(d.entitlements ?? {}), [shiftId]: "none" } })) : cur));
             toast(NO_PORTION_MSG, { icon: "ℹ️", duration: 5000 });
@@ -103,11 +111,11 @@ export function useProxyWeek(employeeId: number | null) {
           setSavedFlash((f) => ({ ...f, [k]: Date.now() }));
           setTimeout(() => setSavedFlash((f) => (f[k] ? { ...f, [k]: 0 } : f)), 2200);
         } catch (e: any) {
+          if (activeEmpRef.current !== empId) return;
           toast.error(e?.message ?? "Lưu không thành công");
-          // Nạp lại là nguồn đúng duy nhất — hoàn tay bằng giá trị cũ trong
-          // closure sẽ xoá mất lựa chọn mới nếu người dùng đã bấm tiếp.
           void load(true);
         }
+        if (activeEmpRef.current !== empId) return;
         setSaving((s) => {
           const n = { ...s };
           delete n[k];

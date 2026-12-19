@@ -212,4 +212,18 @@
   --ge-done-bg: #f0fdf4;
   --ge-done-line: #bbf7d0;
   --ge-done-ink: #15803d;
+
+  /* Nhóm màu vai trò nghiệp vụ (đồng bộ thang màu GoEat) */
+  --go-teal-deep: #0d4d33;
+  --go-teal-soft: #edf6f1;
+  --go-teal-line: #bfe0cf;
+
+  --go-orange: #e2560c;
+  --go-orange-deep: #b8440a;
+  --go-orange-soft: #fff2e6;
+  --go-orange-line: #f9cfa8;
+
+  --go-blue-deep: #155e75;
+  --go-blue-soft: #ecf6f9;
+  --go-blue-line: #bddfe9;
 }

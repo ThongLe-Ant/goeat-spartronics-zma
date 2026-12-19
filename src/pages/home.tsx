@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppImg } from "@/components/ui";
 import { GreenHeader, glassTag } from "@/components/green-header";
-import { I } from "@/components/icons";
+import { GoEatMark, I } from "@/components/icons";
 import { QRCode } from "@/components/qr-code";
 import { DishSlot } from "@/components/ordering/dish-slot";
 import { dishLook, kindLabel, sortDishes } from "@/components/ordering/dish-icon";
@@ -34,14 +34,16 @@ export default function HomePage() {
     [data, todayDay],
   );
 
-  // Danh sách các ca mà nhân viên CÓ SUẤT ĂN HÔM NAY (đã đặt hoặc có suất cấp từ backend)
+  // Danh sách các ca mà nhân viên CÓ SUẤT HỢP LỆ HÔM NAY (loại trừ ca ngoài ca entitlement === "none")
   const registeredShifts = useMemo(() => {
     if (!todayDay || !data) return [];
     return openShifts.filter((s) => {
-      const hasOrder = todayDay.orders[s.id] != null;
       const m = card.data?.meals.find((x) => x.meal_time_id === s.id);
-      const hasMeal = !!m?.food_name && m.entitlement !== "none";
-      return hasOrder || hasMeal;
+      const ent = m?.entitlement ?? todayDay.entitlements?.[s.id];
+      if (ent === "none") return false;
+      const hasOrder = todayDay.orders[s.id] != null;
+      const hasMeal = !!m?.food_name;
+      return hasOrder || hasMeal || ent === "main" || ent === "ot";
     });
   }, [openShifts, todayDay, data, card.data?.meals]);
 
@@ -80,12 +82,13 @@ export default function HomePage() {
   const cellSaving = !!saving[k];
   const justSaved = !!savedFlash[k];
 
-  // Suất hôm nay của ca đang xem (tên món, khung giờ phát, đã nhận chưa).
+  // Suất hôm nay của ca đang xem (tách sạch 3 lớp: lựa chọn · quyền nhận · trạng thái phát).
   const meal = card.data?.meals.find((m) => m.meal_time_id === active) ?? null;
+  const effectiveEnt = meal?.entitlement ?? entitlement;
   const pickedDish = picked != null ? dishes.find((d) => d.menu_line_id === picked) ?? null : null;
-  const isPickedDish = picked != null;
-  const isDefaultPortion = !isPickedDish && (!!meal?.food_name || (entitlement != null && entitlement !== "none"));
-  const hasPortion = isPickedDish || isDefaultPortion || (!!meal?.food_name && meal.entitlement !== "none");
+  const isPickedDish = picked != null && effectiveEnt !== "none";
+  const isDefaultPortion = !isPickedDish && effectiveEnt !== "none" && (!!meal?.food_name || effectiveEnt === "main" || effectiveEnt === "ot");
+  const hasPortion = effectiveEnt !== "none" && (isPickedDish || isDefaultPortion || !!meal?.food_name);
   const todayDishName = pickedDish?.name ?? meal?.food_name ?? (hasPortion || !locked ? autoDish?.name ?? null : null);
   const isPickedUp = !!meal?.picked_up;
 
@@ -111,12 +114,12 @@ export default function HomePage() {
     return null;
   }, [data, today, isCellLocked]);
 
-  // Các ngày sắp tới có thực đơn — tối đa 4 ngày
+  // Các ngày sắp tới có thực đơn — hiển thị đầy đủ trọn tuần tới (tối đa 7 ngày)
   const upcoming = useMemo(() => {
     if (!data) return [];
     return [...data.thisWeek, ...data.nextWeek]
       .filter((d) => d.date > today && data.shifts.some((s) => (d.menus[s.id]?.length ?? 0) > 0))
-      .slice(0, 4);
+      .slice(0, 7);
   }, [data, today]);
 
   // Kiểm tra xem tất cả các ngày sắp tới đã được đặt đầy đủ chưa
@@ -140,7 +143,7 @@ export default function HomePage() {
             style={{ width: 48, height: 48, flexShrink: 0, border: "2.5px solid rgba(255,255,255,0.9)", boxShadow: "0 2px 8px rgba(0,0,0,0.2)" }}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ge-on-header)" }}>Xin chào 👋</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ge-on-header)" }}>Xin chào</div>
             <div
               style={{
                 fontFamily: "var(--font-display)",
@@ -172,15 +175,15 @@ export default function HomePage() {
       </GreenHeader>
 
       {status === "loading" && !data ? (
-        <div style={{ position: "relative", zIndex: 2, marginTop: -78, padding: "0 16px 28px" }}>
+        <div style={{ position: "relative", zIndex: 2, marginTop: -44, padding: "0 16px 28px" }}>
           <LoadingBlock rows={3} />
         </div>
       ) : status === "error" && !data ? (
-        <div style={{ position: "relative", zIndex: 2, marginTop: -78, padding: "0 16px 28px" }}>
+        <div style={{ position: "relative", zIndex: 2, marginTop: -44, padding: "0 16px 28px" }}>
           <ErrorBlock message={error ?? "Không tải được thực đơn"} onRetry={() => reload()} />
         </div>
       ) : data ? (
-        <div style={{ position: "relative", zIndex: 2, marginTop: -78, padding: "0 16px calc(var(--safe-bottom) + 112px)", display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ position: "relative", zIndex: 2, marginTop: -44, padding: "0 16px calc(var(--safe-bottom) + 112px)", display: "flex", flexDirection: "column", gap: 16 }}>
           {/* 2. TẤM VÉ SUẤT ĂN HÔM NAY (Digital Meal Pass) */}
           <section>
             <div
@@ -204,22 +207,7 @@ export default function HomePage() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      width: 32,
-                      height: 32,
-                      borderRadius: 10,
-                      background: "linear-gradient(135deg, #0D4D33 0%, #176544 100%)",
-                      color: "#E2BA5D",
-                      boxShadow: "0 2px 6px rgba(13, 77, 51, 0.22)",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <I.utensils size={16} sw={2.2} />
-                  </span>
+                  <GoEatMark size={34} radius={10} />
                   <div>
                     <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 13.5, letterSpacing: "0.03em", textTransform: "uppercase", color: "#0F172A" }}>
                       THẺ SUẤT ĂN HÔM NAY
@@ -660,12 +648,12 @@ export default function HomePage() {
                   Sắp khoá: {deadlineAlert.shift.name} · {weekdayFullVN(deadlineAlert.day.date)} ({dayMonth(deadlineAlert.day.date)})
                 </div>
                 <div className="tnum" style={{ fontSize: 11.5, color: "var(--fg-2)", marginTop: 2, lineHeight: 1.35 }}>
-                  {deadlineAlert.cutoff} · Bạn chưa chọn món
+                  {deadlineAlert.cutoff} · Không đổi sẽ giữ món mặc định
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => navigate("/weekly")}
+                onClick={() => navigate(`/weekly?date=${deadlineAlert.day.date}`)}
                 style={{
                   padding: "7px 14px",
                   borderRadius: 999,
@@ -680,7 +668,7 @@ export default function HomePage() {
                   boxShadow: "0 3px 8px -1px rgba(226, 86, 12, 0.35)",
                 }}
               >
-                Đặt ngay
+                Đổi món
               </button>
             </div>
           ) : allUpcomingOrdered ? (
@@ -810,7 +798,7 @@ export default function HomePage() {
                     shifts={data.shifts}
                     isCellLocked={isCellLocked}
                     first={i === 0}
-                    onClick={() => navigate("/weekly")}
+                    onClick={() => navigate(`/weekly?date=${d.date}`)}
                   />
                 ))}
               </div>
@@ -906,7 +894,7 @@ function SectionTitle({ title, sub, action, onAction }: { title: string; sub?: s
 
 const ROW_INK = { weekday: "var(--fd-cal-ink)", sat: "var(--fd-sat-ink)", sun: "var(--fd-sun-ink)" } as const;
 
-/** Dòng đặt cơm ngày sắp tới: số ngày · thứ · món đã chọn / nút chọn món. */
+/** Dòng món ăn ngày sắp tới: hiện món đã chọn của NV (hoặc món mặc định nếu chưa đổi) + nút "Đổi món" khi còn mở. */
 function UpcomingBookingRow({
   day,
   shifts,
@@ -925,12 +913,18 @@ function UpcomingBookingRow({
     const pid = day.orders[s.id];
     const dish = pid != null ? day.menus[s.id]?.find((d) => d.menu_line_id === pid) : autoDishOf(day.menus[s.id]);
     const name = dish ? splitDishName(dish.name).main : null;
-    return { s, name, chosen: pid != null, locked: isCellLocked(day, s.id) };
+    const ent = day.entitlements?.[s.id];
+    return { s, name, chosen: pid != null, locked: isCellLocked(day, s.id), ent };
   });
 
-  const anyChosen = lines.some((l) => l.chosen);
-  const hasOpenUnchosen = lines.some((l) => !l.chosen && !l.locked);
+  const chosenLines = lines.filter((l) => l.chosen && l.ent !== "none");
+  const anyChosen = chosenLines.length > 0;
   const allLocked = lines.every((l) => l.locked);
+  const defaultLine =
+    lines.find((l) => l.ent === "main") ??
+    lines.find((l) => l.ent && l.ent !== "none") ??
+    lines[0];
+  const hasDefaultPortion = lines.some((l) => l.ent == null || l.ent !== "none");
   const kind = dayKind(day.date);
 
   return (
@@ -959,28 +953,50 @@ function UpcomingBookingRow({
       </span>
 
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--fg-1)" }}>
-          {weekdayFullVN(day.date)}
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ fontSize: 13.5, fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--fg-1)" }}>
+            {weekdayFullVN(day.date)}
+          </span>
+          {anyChosen && (
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 3,
+                padding: "1.5px 7px",
+                borderRadius: 999,
+                background: "var(--ge-done-bg)",
+                color: "var(--ge-done-ink)",
+                border: "1px solid var(--ge-done-line)",
+                fontSize: 10.5,
+                fontWeight: 700,
+                lineHeight: 1.2,
+                whiteSpace: "nowrap",
+              }}
+            >
+              <I.check size={10} sw={2.8} />
+              Đã chọn
+            </span>
+          )}
         </div>
         <div className="tnum" style={{ fontSize: 12, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {anyChosen ? (
             <span style={{ color: "var(--fd-wd-deep)", fontWeight: 600 }}>
-              {lines
-                .filter((l) => l.chosen)
-                .map((l) => `${open.length > 1 ? `${l.s.name}: ` : ""}${l.name}`)
+              {chosenLines
+                .map((l) => `${chosenLines.length > 1 ? `${l.s.name}: ` : ""}${l.name}`)
                 .join(" · ")}
             </span>
-          ) : allLocked ? (
-            <span style={{ color: "var(--fg-4)" }}>Đã chốt suất · Không đăng ký</span>
+          ) : !hasDefaultPortion && allLocked ? (
+            <span style={{ color: "var(--fg-4)" }}>Không có suất</span>
           ) : (
             <span style={{ color: "var(--fg-3)", fontWeight: 500 }}>
-              Mặc định: <span style={{ color: "var(--fg-2)", fontWeight: 600 }}>{lines[0]?.name ?? "Món mặn 1"}</span>
+              Mặc định: <span style={{ color: "var(--fg-2)", fontWeight: 600 }}>{defaultLine?.name ?? "Món mặn 1"}</span>
             </span>
           )}
         </div>
       </div>
 
-      {hasOpenUnchosen ? (
+      {!allLocked ? (
         <span
           style={{
             flexShrink: 0,
@@ -988,42 +1004,21 @@ function UpcomingBookingRow({
             alignItems: "center",
             justifyContent: "center",
             gap: 4,
-            minWidth: 84,
-            height: 36,
-            padding: "0 14px",
-            borderRadius: 999,
-            background: "var(--fd-wd-solid)",
-            color: "#ffffff",
-            fontSize: 13,
-            fontWeight: 800,
-            boxShadow: "0 3px 8px -1px rgba(20, 114, 76, 0.4)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          Chọn món
-        </span>
-      ) : anyChosen ? (
-        <span
-          style={{
-            flexShrink: 0,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 4,
-            height: 32,
-            padding: "0 11px",
+            minWidth: 82,
+            height: 34,
+            padding: "0 13px",
             borderRadius: 999,
             background: "var(--fd-wd-track)",
             color: "var(--fd-wd-deep)",
-            border: "1px solid var(--fd-wd-line)",
-            fontSize: 12,
+            border: "1px solid var(--fd-wd-line-strong)",
+            fontSize: 12.5,
             fontWeight: 700,
             whiteSpace: "nowrap",
           }}
         >
-          <I.check size={12} sw={2.8} />
-          Đã chọn
+          Đổi món
         </span>
-      ) : allLocked ? (
+      ) : (
         <span
           style={{
             flexShrink: 0,
@@ -1044,8 +1039,6 @@ function UpcomingBookingRow({
           <I.lock size={11} />
           Đã chốt
         </span>
-      ) : (
-        <I.chevR size={16} style={{ color: "var(--fg-4)", flexShrink: 0 }} />
       )}
     </button>
   );

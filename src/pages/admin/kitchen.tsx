@@ -181,7 +181,7 @@ function KitchenScreen() {
       <ScreenHeader
         title="Bếp hôm nay"
         subtitle={board ? `${shifts.length} ca phát trong ngày` : "Đang tải…"}
-        onBack={() => navigate("/profile")}
+        onBack={() => navigate("/ops")}
         right={
           <button
             onClick={reload}

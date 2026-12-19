@@ -8,7 +8,7 @@
 // HẠN SỬA CỦA NHÂN SỰ ≠ HẠN CHỐT CỦA NHÂN VIÊN: quá 48h chỉ là CẢNH BÁO (bếp đã
 // nấu theo số cũ, phải báo bếp), khoá cứng chỉ khi bữa đã xong hoặc đã nhận cơm.
 // Đó là lý do màn này tồn tại tách khỏi "Đặt món hộ".
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { I } from "@/components/icons";
@@ -51,18 +51,22 @@ function RegistrationsScreen() {
 
   // Bản nháp: meal_time_id ➝ menu_line_id (null = bỏ suất ca đó).
   const [draft, setDraft] = useState<Record<number, number | null>>({});
+  const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
     if (!target) return;
+    const seq = ++loadSeq.current;
     setStatus("loading");
     setBoard(null);
     setDraft({});
     try {
       const b = await fetchRegistrationBoard(target.id, date);
+      if (seq !== loadSeq.current) return;
       setBoard(b);
       setStatus("ready");
       setError(null);
     } catch (e: any) {
+      if (seq !== loadSeq.current) return;
       setError(e?.message ?? "Không tải được đăng ký của ngày này");
       setStatus("error");
     }
@@ -70,6 +74,7 @@ function RegistrationsScreen() {
 
   useEffect(() => {
     if (!target) {
+      loadSeq.current++;
       setStatus("idle");
       setBoard(null);
       setDraft({});
@@ -90,7 +95,9 @@ function RegistrationsScreen() {
   }, [draft, board]);
 
   const submit = async () => {
-    if (!board || !target || saving) return;
+    if (!canEdit || !board || !target || saving) return;
+    const targetId = target.id;
+    const seq = loadSeq.current;
     // Ca nào có món thì gửi; đơn cũ chưa gắn dòng thực đơn (`menu_line_id` null)
     // KHÔNG diễn đạt được bằng picks — server cố tình bỏ qua chúng, đừng gửi.
     const picks: RegistrationPick[] = [];
@@ -100,15 +107,18 @@ function RegistrationsScreen() {
     }
     setSaving(true);
     try {
-      const res = await saveRegistrations(target.id, board.date, picks);
+      const res = await saveRegistrations(targetId, board.date, picks);
+      if (seq !== loadSeq.current) return;
       setBoard(res.board);
       setDraft({});
       toast.success(res.summary);
     } catch (e: any) {
+      if (seq !== loadSeq.current) return;
       toast.error(e?.message ?? "Lưu không thành công");
       void load();
+    } finally {
+      if (seq === loadSeq.current) setSaving(false);
     }
-    setSaving(false);
   };
 
   return (
@@ -116,7 +126,7 @@ function RegistrationsScreen() {
       <ScreenHeader
         title="Sửa đăng ký"
         subtitle={target ? (canEdit ? "Sửa được tới khi bữa ăn kết thúc" : "Chỉ xem — bạn không có quyền sửa") : "Chọn nhân viên cần sửa đăng ký"}
-        onBack={() => navigate("/profile")}
+        onBack={() => navigate("/ops")}
         right={
           boot?.staff?.canProxy ? (
             <button
@@ -130,12 +140,79 @@ function RegistrationsScreen() {
         }
       />
 
+      {/* Segmented Switcher: Theo nhân viên vs Suất phát sinh */}
+      <div style={{ padding: "8px 16px 4px", background: "var(--bg-surface)", borderBottom: "1px solid var(--border-subtle)" }}>
+        <div style={{ display: "flex", gap: 6, background: "var(--fd-wd-track)", padding: 3, borderRadius: 12 }}>
+          <button
+            type="button"
+            style={{
+              flex: 1,
+              padding: "7px 12px",
+              borderRadius: 9,
+              border: "none",
+              background: "var(--fd-wd-solid)",
+              color: "var(--fd-wd-on-solid)",
+              fontSize: 12.5,
+              fontWeight: 700,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              cursor: "default",
+              boxShadow: "0 2px 6px rgba(20, 114, 76, 0.25)",
+            }}
+          >
+            <I.edit size={15} />
+            Theo nhân viên
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/admin/extra-portions")}
+            style={{
+              flex: 1,
+              padding: "7px 12px",
+              borderRadius: 9,
+              border: "none",
+              background: "transparent",
+              color: "var(--fg-2)",
+              fontSize: 12.5,
+              fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              cursor: "pointer",
+            }}
+          >
+            <I.users size={15} />
+            Suất phát sinh
+          </button>
+        </div>
+      </div>
+
       <div style={{ flex: 1, overflowY: "auto", padding: "14px 16px calc(var(--safe-bottom) + 24px)" }} className="no-scrollbar">
         {!target ? (
           <>
             <EmployeePicker hint="Tìm theo mã nhân viên cho chắc — trùng tên là chuyện thường." onPick={setTarget} />
             <p style={{ margin: "16px 4px 0", fontSize: 13, lineHeight: 1.55, color: "var(--fg-3)" }}>
-              Dùng khi việc phát sinh <b>sau</b> hạn chốt 48h: điều tăng ca, nghỉ đột xuất, đổi ca. Suất đã nhận cơm hoặc bữa đã xong thì không sửa được nữa.
+              Dùng khi việc phát sinh <b>sau</b> hạn chốt 48h cho từng nhân viên: điều tăng ca, nghỉ đột xuất, đổi ca. Nếu cần đăng ký theo số lượng cho khách hoặc công nhân mới chưa có mã, chuyển sang{" "}
+              <button
+                type="button"
+                onClick={() => navigate("/admin/extra-portions")}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  color: "var(--fd-wd-solid)",
+                  fontWeight: 700,
+                  textDecoration: "underline",
+                  cursor: "pointer",
+                  font: "inherit",
+                }}
+              >
+                Đăng ký phát sinh
+              </button>
+              .
             </p>
           </>
         ) : (

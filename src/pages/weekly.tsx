@@ -5,6 +5,7 @@
 // 3. Toàn bộ thông tin đặt món của 1 ngày nằm trọn vẹn trong trung tâm màn hình, KHÔNG CẦN CUỘN.
 // 4. Có nút chuyển ngày nhanh [← Trước] [Sau →] lướt trọn tuần cực mượt.
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { I } from "@/components/icons";
 import { DayCard } from "@/components/ordering/day-card";
@@ -15,10 +16,33 @@ import { countPortions, hasOpenCell, useWeekMenu } from "@/state/ordering";
 type WeekTab = "this" | "next";
 
 export default function WeeklyPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedDate = searchParams.get("date");
   const { data, status, error, reload, clearDays, isCellLocked } = useWeekMenu();
   const [tab, setTab] = useState<WeekTab>("this");
   const [activeDate, setActiveDate] = useState<string>("");
   const [confirmClear, setConfirmClear] = useState(false);
+
+  // Mở đúng tuần & ngày khi điều hướng từ Trang chủ (?date=YYYY-MM-DD)
+  useEffect(() => {
+    if (!data || !requestedDate) return;
+    if (data.nextWeek.some((d) => d.date === requestedDate)) {
+      if (tab !== "next") {
+        setTab("next");
+        setActiveDate(requestedDate);
+        return;
+      }
+      setActiveDate(requestedDate);
+    } else if (data.thisWeek.some((d) => d.date === requestedDate)) {
+      if (tab !== "this") {
+        setTab("this");
+        setActiveDate(requestedDate);
+        return;
+      }
+      setActiveDate(requestedDate);
+    }
+    setSearchParams({}, { replace: true });
+  }, [data, requestedDate, tab, setSearchParams]);
 
   const rawDays = useMemo(() => (data ? (tab === "this" ? data.thisWeek : data.nextWeek) : []), [data, tab]);
   // Nếu ngày Chủ nhật không có thực đơn và không có đơn thì không cần hiện
@@ -42,14 +66,14 @@ export default function WeeklyPage() {
 
   // Tự động chọn ngày phù hợp khi chuyển tab hoặc tải dữ liệu
   useEffect(() => {
-    if (days.length === 0) return;
+    if (days.length === 0 || requestedDate) return;
     const today = ymdVN();
     const hasToday = days.find((d) => d.date === today);
     const firstOpen = days.find((d) => !data?.shifts.every((s) => isCellLocked(d, s.id)));
     if (!days.some((d) => d.date === activeDate)) {
       setActiveDate(hasToday ? today : (firstOpen?.date ?? days[0].date));
     }
-  }, [days, tab, data, activeDate, isCellLocked]);
+  }, [days, tab, data, activeDate, requestedDate, isCellLocked]);
 
   const activeIndex = days.findIndex((d) => d.date === activeDate);
   const activeDay = days[activeIndex >= 0 ? activeIndex : 0];

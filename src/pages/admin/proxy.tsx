@@ -59,7 +59,7 @@ function ProxyScreen() {
       <ScreenHeader
         title="Đặt món hộ"
         subtitle={target ? "Mọi thay đổi lưu ngay cho nhân viên" : "Chọn nhân viên cần đặt hộ"}
-        onBack={() => navigate("/profile")}
+        onBack={() => navigate("/ops")}
         right={
           boot?.staff?.canRegEdit ? (
             <button

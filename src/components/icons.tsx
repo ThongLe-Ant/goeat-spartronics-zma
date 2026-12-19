@@ -1,6 +1,8 @@
 // GoEat — icon set (Lucide-style line icons) + brand logo.
 // Ported from prototype app/icons.jsx. All icons inherit currentColor.
 import { CSSProperties, ReactNode } from "react";
+import goeatLogoMark from "@/assets/goeat-logo-mark.png";
+import goeatLogo from "@/assets/goeat-logo.png";
 
 export interface IconProps {
   size?: number;
@@ -119,6 +121,14 @@ export const I: Record<string, IconFn> = {
     <Icon {...p}>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 21c0-3.9 3.6-7 8-7s8 3.1 8 7" />
+    </Icon>
+  ),
+  users: (p) => (
+    <Icon {...p}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
     </Icon>
   ),
   search: (p) => (
@@ -409,7 +419,7 @@ export const I: Record<string, IconFn> = {
 
 // ── GoEat brand logo ──────────────────────────────────────────
 export function GoEatMark({ size = 40, radius }: { size?: number; radius?: number }) {
-  const r = radius != null ? radius : size * 0.3;
+  const r = radius != null ? radius : size * 0.28;
   return (
     <div
       style={{
@@ -417,53 +427,27 @@ export function GoEatMark({ size = 40, radius }: { size?: number; radius?: numbe
         height: size,
         borderRadius: r,
         flexShrink: 0,
-        background: "linear-gradient(150deg, var(--teal-600), var(--teal-900))",
-        boxShadow: "0 6px 16px -6px rgba(10,44,27,0.6)",
+        background: "#ffffff",
+        border: "1px solid var(--fd-wd-line)",
+        boxShadow: "0 2px 8px rgba(13, 77, 51, 0.10)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        position: "relative",
+        padding: Math.max(4, Math.round(size * 0.14)),
         overflow: "hidden",
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          top: -size * 0.25,
-          right: -size * 0.2,
-          width: size * 0.7,
-          height: size * 0.7,
-          borderRadius: "50%",
-          background: "rgba(232,201,100,0.18)",
-        }}
+      <img
+        src={goeatLogoMark}
+        alt="GoEat"
+        style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
       />
-      <svg
-        width={size * 0.58}
-        height={size * 0.58}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="var(--gold-bright)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        style={{ position: "relative" }}
-      >
-        <path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z" fill="rgba(232,201,100,0.22)" />
-        <path d="M3.5 11h17" />
-        <path
-          d="M12 10.5c0-2.2.8-3.6 2.4-4.4-.2 1.4.3 2.2 1 2.9 1 1 .6 2.4-.4 3"
-          fill="var(--gold-bright)"
-          stroke="none"
-        />
-        <path d="M9 8.2c.6-1 1.5-1.6 2.6-1.6" opacity="0.8" />
-      </svg>
     </div>
   );
 }
 
 export function GoEatLogo({
-  size = 40,
-  color = "var(--fg-1)",
+  size = 36,
   sub,
 }: {
   size?: number;
@@ -471,26 +455,17 @@ export function GoEatLogo({
   sub?: string;
 }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      <GoEatMark size={size} />
-      <div style={{ display: "flex", flexDirection: "column", lineHeight: 1 }}>
-        <span
-          style={{
-            fontFamily: "var(--font-display)",
-            fontWeight: 800,
-            fontSize: size * 0.5,
-            letterSpacing: "-0.02em",
-            color,
-          }}
-        >
-          Go<span style={{ color: "var(--gold-strong)" }}>Eat</span>
+    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start" }}>
+      <img
+        src={goeatLogo}
+        alt="GoEat"
+        style={{ height: size, width: "auto", objectFit: "contain", display: "block" }}
+      />
+      {sub && (
+        <span style={{ fontSize: 11, color: "var(--fg-3)", marginTop: 4, fontWeight: 500 }}>
+          {sub}
         </span>
-        {sub && (
-          <span style={{ fontSize: 11, color: "var(--fg-3)", marginTop: 3, fontWeight: 500 }}>
-            {sub}
-          </span>
-        )}
-      </div>
+      )}
     </div>
   );
 }

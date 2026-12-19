@@ -184,7 +184,7 @@ function TempCardScreen() {
             ? `Phiên này đã cấp ${issued.length} thẻ`
             : "Thẻ nhựa dùng tạm, hết hạn sau 1 giờ"
         }
-        onBack={() => navigate("/profile")}
+        onBack={() => navigate("/ops")}
       />
 
       <div

@@ -6,11 +6,16 @@
 import type {
   BatchOrderInput,
   BatchOrderResult,
+  ExtraPortionMealTime,
+  ExtraPortionRow,
+  ExtraPortionsData,
+  PortionSplit,
   RegistrationBoard,
   RegistrationOrder,
   RegistrationPick,
   RegistrationSaveResult,
   RegistrationShiftState,
+  SaveExtraPortionInput,
   StaffEmployeeHit,
   WeeklyMenuData,
 } from "../types";
@@ -27,7 +32,7 @@ import {
   storeOf,
 } from "./ordering.mock";
 import { mockSearchEmployees } from "./staff.mock";
-import { dayKind } from "@/lib/date-vn";
+import { dayKind, ymdVN } from "@/lib/date-vn";
 import { isLockedAt, lockClock } from "@/lib/ordering-lock";
 import { shiftEndMs } from "@/lib/shift-window";
 
@@ -183,3 +188,201 @@ export async function mockSaveRegistrations(employeeId: number, date: string, pi
     board: await mockRegistrationBoard(employeeId, date),
   };
 }
+
+// ---- Suất phát sinh (Extra portions) ----------------------------------------
+const EXTRA_STORAGE_KEY = "goeat.extra_portions.v1";
+
+export const MOCK_DEPARTMENTS = [
+  "Sản xuất SMT",
+  "Lắp ráp",
+  "Kỹ thuật",
+  "Kho vận",
+  "Chất lượng (QA/QC)",
+  "Nhân sự & VP",
+];
+
+function loadExtraStore(): Record<string, ExtraPortionRow[]> {
+  try {
+    const raw = localStorage.getItem(EXTRA_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
+function saveExtraStore(store: Record<string, ExtraPortionRow[]>) {
+  try {
+    localStorage.setItem(EXTRA_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    /* ignore */
+  }
+}
+
+function seedExtraFor(date: string): ExtraPortionRow[] {
+  const isToday = date === ymdVN();
+  if (!isToday) return [];
+  return [
+    {
+      id: 101,
+      date,
+      mealTimeId: 1,
+      mealTimeName: "Ca 1",
+      department: "",
+      quantityNewWorker: 2,
+      quantityExtra: 3,
+      total: 5,
+      picked: 1,
+      pickedNewWorker: 0,
+      pickedGuest: 1,
+      remaining: 4,
+      details: { man: 3, chay: 1, thay_the: 1 },
+      note: "Khách đối tác tham quan",
+      lateReason: null,
+      afterCookLock: false,
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: 102,
+      date,
+      mealTimeId: 2,
+      mealTimeName: "Ca 2",
+      department: "Sản xuất SMT",
+      quantityNewWorker: 3,
+      quantityExtra: 0,
+      total: 3,
+      picked: 0,
+      pickedNewWorker: 0,
+      pickedGuest: 0,
+      remaining: 3,
+      details: { man: 2, chay: 0, thay_the: 1 },
+      note: "Công nhân mới học việc",
+      lateReason: null,
+      afterCookLock: false,
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+}
+
+export async function mockFetchExtraPortions(date: string): Promise<ExtraPortionsData> {
+  await delay(180);
+  const store = loadExtraStore();
+  if (!store[date]) {
+    store[date] = seedExtraFor(date);
+    saveExtraStore(store);
+  }
+  const mealTimes: ExtraPortionMealTime[] = MEAL_TIMES.map((mt) => {
+    // Giờ chốt bếp là 60 phút trước giờ bắt đầu ăn
+    const [h, m] = mt.start_time.split(":").map(Number);
+    const startMin = h * 60 + m;
+    const lockMin = Math.max(0, startMin - 60);
+    const lockH = String(Math.floor(lockMin / 60)).padStart(2, "0");
+    const lockM = String(lockMin % 60).padStart(2, "0");
+    const lockClock = `${lockH}:${lockM}`;
+    
+    let locked = false;
+    if (date < ymdVN()) {
+      locked = true;
+    } else if (date === ymdVN()) {
+      const todayDate = new Date();
+      const curMin = todayDate.getHours() * 60 + todayDate.getMinutes();
+      locked = curMin >= lockMin;
+    }
+    return {
+      id: mt.id,
+      name: mt.name,
+      start_time: mt.start_time,
+      end_time: mt.end_time,
+      locked,
+      lockClock,
+    };
+  });
+
+  return {
+    rows: store[date] || [],
+    mealTimes,
+    departments: MOCK_DEPARTMENTS,
+  };
+}
+
+export async function mockSaveExtraPortion(input: SaveExtraPortionInput): Promise<ExtraPortionRow> {
+  await delay(200);
+  const store = loadExtraStore();
+  const list = store[input.date] || [];
+  const mt = MEAL_TIMES.find((m) => m.id === input.mealTimeId);
+  const mtName = mt?.name ?? `Ca ${input.mealTimeId}`;
+  
+  const details = input.details || { man: 0, chay: 0, thay_the: 0 };
+  const total = details.man + details.chay + details.thay_the;
+  const nw = input.quantityNewWorker ?? 0;
+  const ex = total - nw >= 0 ? total - nw : total;
+
+  const idx = list.findIndex(
+    (r) => r.mealTimeId === input.mealTimeId && (r.department ?? "") === (input.department ?? "")
+  );
+  
+  let row: ExtraPortionRow;
+  if (idx >= 0) {
+    const old = list[idx];
+    if (total < old.picked) {
+      throw new Error(`Không thể giảm xuống dưới số suất đã nhận cơm (${old.picked} suất)`);
+    }
+    row = {
+      ...old,
+      quantityNewWorker: nw,
+      quantityExtra: ex,
+      total,
+      remaining: Math.max(0, total - old.picked),
+      details,
+      note: input.note !== undefined ? input.note : old.note,
+      lateReason: input.lateReason !== undefined ? input.lateReason : old.lateReason,
+      updatedAt: new Date().toISOString(),
+    };
+    list[idx] = row;
+  } else {
+    row = {
+      id: Date.now(),
+      date: input.date,
+      mealTimeId: input.mealTimeId,
+      mealTimeName: mtName,
+      department: input.department ?? "",
+      quantityNewWorker: nw,
+      quantityExtra: ex,
+      total,
+      picked: 0,
+      pickedNewWorker: 0,
+      pickedGuest: 0,
+      remaining: total,
+      details,
+      note: input.note ?? null,
+      lateReason: input.lateReason ?? null,
+      afterCookLock: false,
+      updatedAt: new Date().toISOString(),
+    };
+    list.push(row);
+  }
+
+  store[input.date] = list;
+  saveExtraStore(store);
+  return row;
+}
+
+export async function mockDeleteExtraPortion(id: number): Promise<{ ok: boolean }> {
+  await delay(150);
+  const store = loadExtraStore();
+  let found = false;
+  for (const date of Object.keys(store)) {
+    const idx = store[date].findIndex((r) => r.id === id);
+    if (idx >= 0) {
+      if (store[date][idx].picked > 0) {
+        throw new Error("Không thể xoá suất phát sinh đã có lượt nhận cơm.");
+      }
+      store[date].splice(idx, 1);
+      found = true;
+      break;
+    }
+  }
+  if (found) saveExtraStore(store);
+  return { ok: true };
+}
+

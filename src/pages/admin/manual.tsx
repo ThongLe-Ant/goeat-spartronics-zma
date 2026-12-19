@@ -110,6 +110,7 @@ function ManualScreen() {
 
   const [busy, setBusy] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [doneCount, setDoneCount] = useState(0);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -143,6 +144,7 @@ function ManualScreen() {
       const at = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
       setEntries((list) => [{ id: ++seq.current, at, outcome }, ...list].slice(0, 30));
       if (outcome.kind === "served") {
+        setDoneCount((n) => n + 1);
         toast.success(outcome.message);
         reset();
       } else {
@@ -156,14 +158,13 @@ function ManualScreen() {
   }, [target, reason, dishId, note, busy, reset]);
 
   const [latest, ...rest] = entries;
-  const done = entries.filter((e) => e.outcome.kind === "served").length;
 
   return (
     <div style={{ height: "100%", background: "var(--bg-page)", display: "flex", flexDirection: "column" }}>
       <ScreenHeader
         title="Phát món ngoại lệ"
-        subtitle={done ? `Phiên này đã phát ${done} suất ngoại lệ` : "Phát tay khi hệ thống không dự báo suất"}
-        onBack={() => navigate("/profile")}
+        subtitle={doneCount ? `Phiên này đã phát ${doneCount} suất ngoại lệ` : "Phát tay khi hệ thống không dự báo suất"}
+        onBack={() => navigate("/ops")}
         right={
           boot?.staff?.canScan ? (
             <button

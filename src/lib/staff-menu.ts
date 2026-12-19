@@ -1,71 +1,66 @@
-// GoEat ZMA — DANH SÁCH VIỆC THEO QUYỀN (nguồn duy nhất).
+// GoEat ZMA — DANH SÁCH NGHIỆP VỤ THEO PHÂN QUYỀN (nguồn sự thật duy nhất).
 //
-// Nguyên tắc: KHÔNG có "chế độ nhân sự". Ai mở app cũng là NHÂN VIÊN và có đủ
-// chức năng cơ bản (đăng ký món, thẻ nhận cơm, lịch sử suất ăn). Việc của quầy /
-// bếp / nhân sự chỉ là những DÒNG MENU mọc thêm trong trang Cá nhân khi tài
-// khoản web gắn với hồ sơ đó thật sự có quyền — có quyền nào thấy dòng đó.
+// Chia rành mạch theo 3 vai vận hành thực tế tại nhà máy:
+//   1. Quầy phát cơm (`counter`): thao tác tốc độ cao trong giờ ăn
+//   2. Bếp & Báo cáo (`kitchen`): theo dõi số lượng nấu, đã phát và đối soát ngày
+//   3. Nhân sự (`hr`): hỗ trợ đăng ký hộ, sửa sau hạn chốt, suất phát sinh theo bộ phận
 //
-// Vì sao bỏ chế độ riêng: người đứng quầy vẫn phải tự đăng ký cơm cho mình; bắt
-// họ "vào/ra chế độ" là dựng một bức tường giữa hai việc của cùng một người,
-// lại phải nuôi hai thanh điều hướng và một màn Trung tâm chỉ để liệt kê link.
-//
-// Chia NHÓM theo vai thật ở nhà máy, không gom một rổ: người trực quầy và người
-// làm nhân sự là hai người khác nhau, mở app vì hai lý do khác nhau. Ai kiêm cả
-// hai thì thấy cả hai nhóm, và nhóm QUẦY luôn đứng trước vì đó là việc lặp lại
-// mỗi bữa.
-//
-// `hint` chỉ có ở những dòng mà cái tên KHÔNG tự nói được (phát ngoại lệ, sửa
-// đăng ký). Viết chú thích cho cả bảy dòng chỉ tạo ra một bức tường chữ, người
-// đứng quầy không đọc.
-//
-// Thêm việc mới = thêm một dòng ở đây (kèm cờ quyền trong `StaffAccess`), không
-// phải sắp lại thanh điều hướng.
+// Ai chỉ là nhân viên thường (0 quyền) sẽ không thấy mục Nghiệp vụ.
 import type { StaffAccess } from "@/api/types";
 import { I } from "@/components/icons";
 
-export type StaffGroupKey = "counter" | "hr";
+export type StaffGroupKey = "counter" | "kitchen" | "hr";
 
 export interface StaffMenuItem {
   need: keyof StaffAccess;
+  /** Nếu màn hình tách quyền xem vs sửa, khai báo cờ quyền sửa để hiện nhãn "Chỉ xem". */
+  editNeed?: keyof StaffAccess;
   path: string;
   title: string;
   icon: keyof typeof I;
   group: StaffGroupKey;
-  /** Chỉ viết khi tên việc dễ hiểu nhầm. Mặc định là KHÔNG có. */
   hint?: string;
 }
 
-export const STAFF_GROUP_LABEL: Record<StaffGroupKey, string> = {
-  counter: "Quầy cơm",
-  hr: "Nhân sự",
+export const STAFF_GROUP_META: Record<StaffGroupKey, { label: string; desc: string }> = {
+  counter: { label: "Quầy phát cơm", desc: "Thao tác trực tiếp trong giờ phục vụ" },
+  kitchen: { label: "Bếp & Báo cáo", desc: "Theo dõi số suất và đối soát theo ngày" },
+  hr: { label: "Nhân sự (HR)", desc: "Hỗ trợ đăng ký và xử lý suất phát sinh" },
 };
 
-// Thứ tự trong nhóm = thứ tự dùng trong ngày. Dòng ĐẦU của nhóm đầu tiên là
-// việc chính của người đó, trang Cá nhân sẽ tô đậm đúng dòng đó.
 export const STAFF_MENU: StaffMenuItem[] = [
-  { group: "counter", need: "canScan", path: "/admin/scan", title: "Quét thẻ phát suất", icon: "scan" },
-  { group: "counter", need: "canTempCard", path: "/admin/temp-card", title: "Cấp thẻ tạm", icon: "ticket" },
-  { group: "counter", need: "canManual", path: "/admin/manual", title: "Phát ngoại lệ", icon: "swap", hint: "Không có trong dự trù" },
-  { group: "counter", need: "canKitchen", path: "/admin/kitchen", title: "Bảng bếp hôm nay", icon: "bowl" },
-  { group: "hr", need: "canProxy", path: "/admin/proxy", title: "Đặt món hộ", icon: "calendar" },
-  { group: "hr", need: "canRegView", path: "/admin/registrations", title: "Sửa đăng ký", icon: "edit", hint: "Thêm/bỏ suất sau hạn chốt" },
-  { group: "hr", need: "canReport", path: "/admin/report", title: "Báo cáo phát món", icon: "chart" },
+  { group: "counter", need: "canScan", path: "/admin/scan", title: "Quét thẻ phát suất", icon: "scan", hint: "Quét QR / mã thẻ tại quầy" },
+  { group: "counter", need: "canTempCard", path: "/admin/temp-card", title: "Cấp thẻ tạm", icon: "ticket", hint: "Cho nhân viên quên thẻ" },
+  { group: "counter", need: "canManual", path: "/admin/manual", title: "Phát ngoại lệ", icon: "swap", hint: "Khi không có trong dự trù" },
+  { group: "kitchen", need: "canKitchen", path: "/admin/kitchen", title: "Bảng bếp hôm nay", icon: "bowl", hint: "Dự trù và tiến độ đã phát" },
+  { group: "kitchen", need: "canReport", path: "/admin/report", title: "Báo cáo phát món", icon: "chart", hint: "Đối soát theo từng ngày" },
+  { group: "hr", need: "canProxy", path: "/admin/proxy", title: "Đặt món hộ", icon: "calendar", hint: "Đặt cả tuần trước giờ chốt" },
+  { group: "hr", need: "canRegView", editNeed: "canRegEdit", path: "/admin/registrations", title: "Sửa đăng ký ngày", icon: "edit", hint: "Thêm/bỏ suất sau hạn chốt" },
+  { group: "hr", need: "canRegView", editNeed: "canRegEdit", path: "/admin/extra-portions", title: "Suất phát sinh bộ phận", icon: "users", hint: "Khách, CN mới, tăng ca đột xuất" },
 ];
 
 export interface StaffMenuGroup {
   key: StaffGroupKey;
   label: string;
-  items: StaffMenuItem[];
+  desc: string;
+  items: (StaffMenuItem & { readOnly: boolean })[];
 }
 
-/** Những việc tài khoản này được làm. Chưa tải xong quyền ⇒ rỗng (không đoán). */
-export const staffMenuFor = (staff?: StaffAccess | null): StaffMenuItem[] =>
-  STAFF_MENU.filter((m) => !!staff?.[m.need]);
+export const staffMenuFor = (staff?: StaffAccess | null): (StaffMenuItem & { readOnly: boolean })[] =>
+  STAFF_MENU.filter((m) => !!staff?.[m.need]).map((m) => ({
+    ...m,
+    readOnly: !!m.editNeed && !staff?.[m.editNeed],
+  }));
 
-/** Cùng danh sách trên, gom theo vai; nhóm rỗng bị bỏ hẳn (không hiện tiêu đề trống). */
+export const hasStaffAccess = (staff?: StaffAccess | null): boolean => staffMenuFor(staff).length > 0;
+
 export function staffGroupsFor(staff?: StaffAccess | null): StaffMenuGroup[] {
   const all = staffMenuFor(staff);
-  return (["counter", "hr"] as StaffGroupKey[])
-    .map((key) => ({ key, label: STAFF_GROUP_LABEL[key], items: all.filter((m) => m.group === key) }))
+  return (["counter", "kitchen", "hr"] as StaffGroupKey[])
+    .map((key) => ({
+      key,
+      ...STAFF_GROUP_META[key],
+      items: all.filter((m) => m.group === key),
+    }))
     .filter((g) => g.items.length > 0);
 }

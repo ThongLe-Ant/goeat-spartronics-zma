@@ -200,16 +200,17 @@ export async function mockBatchOrder(input: BatchOrderInput, employeeId: number 
     guard(o.meal_date, o.meal_time_id);
     const valid = dishesFor(o.meal_date, o.meal_time_id).some((d) => d.menu_line_id === o.menu_line_id);
     if (!valid) throw new Error("Món không có trong thực đơn ca này");
-    // Luật Spartronics: mỗi ngày tối đa 2 suất (1 ca chính + 1 tăng ca)
-    const existingShifts = Object.keys(orders)
-      .filter((k) => k.startsWith(`${o.meal_date}|`))
-      .map((k) => Number(k.split("|")[1]));
-    const otherShifts = existingShifts.filter((sid) => sid !== o.meal_time_id);
-    if (otherShifts.length >= 2) {
+    // Luật Spartronics: mỗi ngày tối đa 2 suất hợp lệ (1 ca chính + 1 tăng ca); ca "none" ghi nhận nhưng không thành suất.
+    const rosterEnt: Entitlement = ROSTER[o.meal_time_id] ?? "none";
+    const validOtherShifts = Object.entries(orders)
+      .filter(([k, val]) => k.startsWith(`${o.meal_date}|`) && Number(k.split("|")[1]) !== o.meal_time_id && val.entitlement !== "none");
+    if (rosterEnt !== "none" && validOtherShifts.length >= 2) {
       throw new Error("Mỗi ngày chỉ được đăng ký tối đa 2 suất ăn (1 ca chính + 1 tăng ca)");
     }
-    const ent: Entitlement = otherShifts.length === 0 ? "main" : "ot";
-    orders[key(o.meal_date, o.meal_time_id)] = { menu_line_id: o.menu_line_id, entitlement: ent };
+    if (rosterEnt === "none") {
+      noPortion.push({ meal_date: o.meal_date, meal_time_id: o.meal_time_id });
+    }
+    orders[key(o.meal_date, o.meal_time_id)] = { menu_line_id: o.menu_line_id, entitlement: rosterEnt };
   }
   saveOf(employeeId);
   return { message: "Đã lưu", noPortion };
@@ -220,13 +221,13 @@ const serveWindow = (mt: (typeof MEAL_TIMES)[number]) => `${mt.start_time}–${m
 const autoDish = (dishes: OrderingFoodItem[]) => (dishes.length === 0 ? null : dishes.find((d) => d.isDefault) ?? dishes[0]);
 
 /**
- * Suất HIỆU LỰC của một ô: đơn NV đã chọn, hoặc suất mặc định nếu không chọn.
+ * Suất HIỆU LỰC của một ô: đơn NV đã chọn (nếu có quyền nhận), hoặc suất mặc định nếu không chọn.
  * Thẻ QR và máy quét ở quầy đều đọc qua đây để không lệch nhau.
  * Ca "ngoài ca làm việc" và Chủ nhật thì không có suất.
  */
 export function effectiveOrder(date: string, shiftId: number): StoredOrder | null {
   const o = load()[key(date, shiftId)];
-  if (o) return o;
+  if (o) return o.entitlement === "none" ? null : o;
   if (dayKind(date) === "sun" || (ROSTER[shiftId] ?? "none") === "none") return null;
   const dish = autoDish(dishesFor(date, shiftId));
   return dish ? { menu_line_id: dish.menu_line_id, entitlement: ROSTER[shiftId] } : null;

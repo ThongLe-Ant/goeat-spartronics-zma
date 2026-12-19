@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useRouteHandle } from "@/hooks";
+import { useBootstrap } from "@/state/ordering";
+import { hasStaffAccess } from "@/lib/staff-menu";
 import { I } from "./icons";
 
 interface Tab {
@@ -67,16 +69,18 @@ export default function Footer() {
   const [handle] = useRouteHandle();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const boot = useBootstrap();
   const [pressedId, setPressedId] = useState<string | null>(null);
 
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockWidth, setDockWidth] = useState<number>(360);
 
   useEffect(() => {
+    if (!handle.nav) return;
     const el = dockRef.current;
     if (!el) return;
     const update = () => {
-      const w = Math.round(el.clientWidth);
+      const w = Math.round(el.getBoundingClientRect().width);
       if (w > 0) setDockWidth(w);
     };
     update();
@@ -87,18 +91,30 @@ export default function Footer() {
       }
     });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    window.addEventListener("resize", update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [handle.nav]);
 
   if (!handle.nav) return null;
   const isActive = (path: string) =>
     path === "/" ? pathname === path : pathname === path || pathname.startsWith(path + "/");
 
   const isQrActive = pathname === "/qr";
+  const isStaff = hasStaffAccess(boot?.staff);
 
-  // Phân chia tab Nhân viên: 2 tab bên trái, nút QR ở giữa, 2 tab bên phải
+  // Phân chia tab: 2 tab bên trái, nút QR nổi ở giữa, 2 tab bên phải.
+  // Người có quyền vận hành (Quầy / Bếp / HR) thay ô thứ 4 thành "Nghiệp vụ" để mở 1 chạm.
   const leftTabs = EMP_TABS.slice(0, 2);
-  const rightTabs = EMP_TABS.slice(3, 5);
+  const rightTabs: Tab[] = isStaff
+    ? [
+        { id: "ops", label: "Nghiệp vụ", icon: "scan", path: "/ops" },
+        EMP_TABS[4],
+      ]
+    : EMP_TABS.slice(3, 5);
+  const dockPath = getNotchedDockPath(dockWidth, 62, 24);
 
   return (
     <nav
@@ -109,8 +125,9 @@ export default function Footer() {
         left: 0,
         right: 0,
         zIndex: 50,
-        padding: "6px 16px calc(var(--safe-bottom) + 8px)",
-        background: "transparent",
+        padding: "14px 16px calc(var(--safe-bottom) + 8px)",
+        background:
+          "linear-gradient(180deg, rgba(248, 250, 248, 0) 0%, rgba(248, 250, 248, 0.86) 48%, rgba(248, 250, 248, 0.98) 100%)",
         pointerEvents: "none",
         boxSizing: "border-box",
       }}
@@ -124,28 +141,12 @@ export default function Footer() {
           pointerEvents: "auto",
         }}
       >
-        {/* Lớp kính mờ iOS (Frosted Glass) với clip-path theo vết khuyết chữ U */}
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: 62,
-            clipPath: "url(#dock-clip)",
-            WebkitClipPath: "url(#dock-clip)",
-            background: "linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.68) 100%)",
-            backdropFilter: "blur(24px) saturate(190%)",
-            WebkitBackdropFilter: "blur(24px) saturate(190%)",
-            pointerEvents: "none",
-          }}
-        />
-
-        {/* Nền SVG U-Notch — Gradient kính trong suốt + Viền phản chiếu ánh sáng specular kiểu iOS */}
+        {/* Nền SVG U-Notch trắng đặc, viền rõ & bóng đổ nổi khối sắc nét */}
         <svg
           width={dockWidth}
           height={62}
           viewBox={`0 0 ${dockWidth} 62`}
+          preserveAspectRatio="none"
           aria-hidden
           style={{
             position: "absolute",
@@ -154,28 +155,17 @@ export default function Footer() {
             width: "100%",
             height: 62,
             pointerEvents: "none",
-            filter: "drop-shadow(0 12px 28px rgba(15, 23, 42, 0.10)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.03))",
+            overflow: "visible",
+            filter:
+              "drop-shadow(0 10px 24px rgba(15, 45, 32, 0.14)) drop-shadow(0 2px 6px rgba(15, 23, 42, 0.08))",
           }}
         >
-          <defs>
-            <clipPath id="dock-clip">
-              <path d={getNotchedDockPath(dockWidth, 62, 24)} />
-            </clipPath>
-            <linearGradient id="dock-glass-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="rgba(255, 255, 255, 0.82)" />
-              <stop offset="100%" stopColor="rgba(255, 255, 255, 0.65)" />
-            </linearGradient>
-            <linearGradient id="dock-border-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="rgba(255, 255, 255, 0.95)" />
-              <stop offset="45%" stopColor="rgba(255, 255, 255, 0.68)" />
-              <stop offset="100%" stopColor="rgba(255, 255, 255, 0.35)" />
-            </linearGradient>
-          </defs>
           <path
-            d={getNotchedDockPath(dockWidth, 62, 24)}
-            fill="url(#dock-glass-grad)"
-            stroke="url(#dock-border-grad)"
-            strokeWidth="1.2"
+            d={dockPath}
+            fill="#ffffff"
+            stroke="#cfe0d5"
+            strokeWidth="1.25"
+            strokeLinejoin="round"
           />
         </svg>
 
@@ -269,21 +259,21 @@ export default function Footer() {
                     border: "none",
                     cursor: "pointer",
                     padding: "4px 0",
-                    color: on ? "#14724c" : "#64748b",
+                    color: on ? "#14724c" : "#475569",
                     transform: isPressed ? "scale(0.92)" : "scale(1)",
                     transition: "all 160ms ease",
                     WebkitTapHighlightColor: "transparent",
                   }}
                 >
-                  <Ico size={22} sw={on ? 2.35 : 1.85} />
+                  <Ico size={22} sw={on ? 2.35 : 2} />
                   <span
                     style={{
-                      fontSize: 10,
-                      fontWeight: on ? 750 : 550,
+                      fontSize: 11,
+                      fontWeight: on ? 700 : 600,
                       lineHeight: 1,
                       letterSpacing: "-0.01em",
                       whiteSpace: "nowrap",
-                      color: on ? "#14724c" : "#64748b",
+                      color: on ? "#14724c" : "#475569",
                     }}
                   >
                     {t.label}
@@ -332,21 +322,21 @@ export default function Footer() {
                     border: "none",
                     cursor: "pointer",
                     padding: "4px 0",
-                    color: on ? "#14724c" : "#64748b",
+                    color: on ? "#14724c" : "#475569",
                     transform: isPressed ? "scale(0.92)" : "scale(1)",
                     transition: "all 160ms ease",
                     WebkitTapHighlightColor: "transparent",
                   }}
                 >
-                  <Ico size={22} sw={on ? 2.35 : 1.85} />
+                  <Ico size={22} sw={on ? 2.35 : 2} />
                   <span
                     style={{
-                      fontSize: 10,
-                      fontWeight: on ? 750 : 550,
+                      fontSize: 11,
+                      fontWeight: on ? 700 : 600,
                       lineHeight: 1,
                       letterSpacing: "-0.01em",
                       whiteSpace: "nowrap",
-                      color: on ? "#14724c" : "#64748b",
+                      color: on ? "#14724c" : "#475569",
                     }}
                   >
                     {t.label}

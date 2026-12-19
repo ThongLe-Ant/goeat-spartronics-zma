@@ -187,16 +187,20 @@ function ReportScreen() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const stripRef = useRef<HTMLDivElement>(null);
+  const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setStatus("loading");
     setData(null);
     try {
       const r = await fetchMealDayReport(date);
+      if (seq !== loadSeq.current) return;
       setData(r);
       setStatus("ready");
       setError(null);
     } catch (e: any) {
+      if (seq !== loadSeq.current) return;
       setError(e?.message ?? "Không tải được báo cáo ngày này");
       setStatus("error");
     }
@@ -222,7 +226,7 @@ function ReportScreen() {
       <ScreenHeader
         title="Báo cáo phát món"
         subtitle={data ? "Chọn ngày để đối soát" : "Đang tải…"}
-        onBack={() => navigate("/profile")}
+        onBack={() => navigate("/ops")}
         right={
           <button
             onClick={() => void load()}

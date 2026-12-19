@@ -6,8 +6,9 @@ import { QRCode } from "./qr-code";
 import type { PickupCardData, PickupMeal } from "@/api/types";
 import { dayMonth, hmVN, weekdayFullVN } from "@/lib/date-vn";
 
-type MealState = "done" | "open" | "soon" | "closed";
+type MealState = "done" | "open" | "soon" | "closed" | "no_portion";
 function mealState(m: PickupMeal, now: string): MealState {
+  if (m.entitlement === "none") return "no_portion";
   if (m.picked_up) return "done";
   if (now < m.open_from) return "soon";
   if (now > m.open_to) return "closed";
@@ -18,6 +19,7 @@ const STATE_LOOK: Record<MealState, { bg: string; fg: string; text: (m: PickupMe
   open: { bg: "var(--fd-wd-track)", fg: "var(--fd-wd-deep)", text: () => "Đang phát" },
   soon: { bg: "var(--fd-wd-slot)", fg: "var(--fg-3)", text: (m) => `Mở từ ${m.open_from}` },
   closed: { bg: "color-mix(in srgb, var(--fd-lock) 8%, var(--bg-surface))", fg: "var(--fd-lock)", text: () => "Hết giờ phát" },
+  no_portion: { bg: "var(--bg-muted)", fg: "var(--fg-3)", text: () => "Chưa có suất" },
 };
 
 export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: PickupCardData; onGoWeekly?: () => void; onDark?: boolean }) {

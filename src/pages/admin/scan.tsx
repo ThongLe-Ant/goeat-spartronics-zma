@@ -29,7 +29,12 @@ function viewOf(e: Entry): ResultView & { id: number } {
   const o = e.outcome;
   const d = o.kind === "served" ? o.data : o.details;
   const base = { id: e.id, at: e.at, name: d?.employee_name, code: d?.employee_code ?? e.value, dept: d?.department, shift: d?.meal_time_name, dish: d?.food_name };
-  if (o.kind === "served") return { ...base, tone: "ok", title: o.duplicate ? "Quẹt đúp, đã phát trước đó" : o.data.is_extra ? "Đã phát suất phát sinh" : "Đã phát" };
+  if (o.kind === "served") {
+    if (o.duplicate) {
+      return { ...base, tone: "warn", title: "QUẸT ĐÚP — KHÔNG PHÁT LẠI", detail: "Thẻ này vừa được phát suất trước đó." };
+    }
+    return { ...base, tone: "ok", title: o.data.is_extra ? "Đã phát suất phát sinh" : "Đã phát suất" };
+  }
   return { ...base, tone: o.result === "already_picked" ? "warn" : "bad", title: DENIED_TITLE[o.result], detail: o.message };
 }
 
@@ -39,6 +44,7 @@ function ScanScreen() {
   const [manual, setManual] = useState("");
   const [busy, setBusy] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [servedCount, setServedCount] = useState(0);
   const seq = useRef(0);
 
   const submit = useCallback(
@@ -51,8 +57,16 @@ function ScanScreen() {
         const at = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
         setEntries((list) => [{ id: ++seq.current, value: v, at, outcome }, ...list].slice(0, 30));
         setManual("");
-        if (outcome.kind === "served") toast.success(outcome.data.employee_name ?? "Đã phát");
-        else toast.error(DENIED_TITLE[outcome.result]);
+        if (outcome.kind === "served") {
+          if (outcome.duplicate) {
+            toast("Quẹt đúp — KHÔNG phát lại", { icon: "⚠️" });
+          } else {
+            setServedCount((n) => n + 1);
+            toast.success(outcome.data.employee_name ?? "Đã phát");
+          }
+        } else {
+          toast.error(DENIED_TITLE[outcome.result]);
+        }
       } catch (e) {
         toast.error((e as Error)?.message ?? "Không gửi được lượt quét");
       } finally {
@@ -72,18 +86,23 @@ function ScanScreen() {
   }, [submit]);
 
   const [latest, ...rest] = entries;
-  const served = entries.filter((e) => e.outcome.kind === "served").length;
+  const quickActions = [
+    boot?.staff?.canManual ? { path: "/admin/manual", label: "Phát ngoại lệ", icon: I.swap } : null,
+    boot?.staff?.canTempCard ? { path: "/admin/temp-card", label: "Cấp thẻ tạm", icon: I.ticket } : null,
+    boot?.staff?.canKitchen ? { path: "/admin/kitchen", label: "Bảng bếp", icon: I.bowl } : null,
+  ].filter(Boolean) as { path: string; label: string; icon: typeof I.swap }[];
 
   return (
     <div style={{ height: "100%", background: "var(--bg-page)", display: "flex", flexDirection: "column" }}>
       <ScreenHeader
         title="Quét thẻ phát suất ăn"
-        subtitle={served ? `Phiên này đã phát ${served} suất` : "Quét thẻ nhân viên hoặc mã QR trong app"}
-        onBack={() => navigate("/profile")}
+        subtitle={servedCount ? `Phiên này đã phát ${servedCount} suất` : "Quét thẻ nhân viên hoặc mã QR trong app"}
+        onBack={() => navigate("/ops")}
         right={
           boot?.staff?.canKitchen ? (
             <button
               onClick={() => navigate("/admin/kitchen")}
+              title="Bảng bếp hôm nay"
               style={{ width: 38, height: 38, borderRadius: 11, border: "1px solid var(--border-subtle)", background: "var(--bg-surface)", color: "var(--fg-1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
             >
               <I.bowl size={19} />
@@ -92,6 +111,40 @@ function ScanScreen() {
         }
       />
       <div style={{ flex: 1, overflowY: "auto", padding: "14px 16px calc(var(--safe-bottom) + 24px)" }} className="no-scrollbar">
+        {quickActions.length > 0 && (
+          <div style={{ display: "flex", gap: 8, marginBottom: 12, overflowX: "auto" }} className="no-scrollbar">
+            {quickActions.map((a) => {
+              const Ico = a.icon;
+              return (
+                <button
+                  key={a.path}
+                  type="button"
+                  onClick={() => navigate(a.path)}
+                  style={{
+                    flex: "1 0 auto",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    height: 36,
+                    padding: "0 12px",
+                    borderRadius: 10,
+                    border: "1px solid var(--border-subtle)",
+                    background: "var(--bg-surface)",
+                    color: "var(--fg-1)",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  <Ico size={15} />
+                  {a.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <button
           onClick={openCamera}
           disabled={busy}

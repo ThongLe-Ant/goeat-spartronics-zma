@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { authErrorCode, isLive, linkEmployee, loginWithZalo } from "@/api/auth";
 import { UNAUTHORIZED_EVENT } from "@/api/client";
 import { getToken } from "@/api/config";
+import { useResetSession } from "@/state/ordering";
 import { Btn, Field } from "./ui";
-import { I } from "./icons";
+import { GoEatLogo, I } from "./icons";
 
 type Phase = "ok" | "login" | "link" | "error";
 
@@ -19,6 +20,7 @@ const LINK_HINT: Partial<Record<string, string>> = {
 };
 
 export default function AuthGate({ children }: { children: ReactNode }) {
+  const resetSession = useResetSession();
   const [phase, setPhase] = useState<Phase>(() => (!isLive || getToken() ? "ok" : "login"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,22 +66,20 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isLive) return;
     const onUnauthorized = () => {
+      resetSession();
       setError(null);
       setPhase("login");
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-  }, []);
+  }, [resetSession]);
 
   if (phase === "ok") return <>{children}</>;
 
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-page)", color: "var(--fg-1)", padding: "calc(var(--safe-top) + 48px) 24px 32px" }}>
-      <div style={{ width: 64, height: 64, borderRadius: 20, background: "var(--fd-wd-solid)", color: "var(--fd-wd-on-solid)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 10px 24px -12px color-mix(in srgb, var(--fd-wd-solid) 70%, transparent)" }}>
-        <I.bowl size={34} />
-      </div>
-      <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 28, letterSpacing: "-0.02em", marginTop: 18, color: "var(--fd-wd-deep)" }}>GoEat</div>
-      <div style={{ fontSize: 14.5, color: "var(--fg-3)", marginTop: 6, lineHeight: 1.45 }}>Suất ăn nhà máy — đăng ký, nhận cơm bằng thẻ Zalo.</div>
+      <GoEatLogo size={42} />
+      <div style={{ fontSize: 14.5, color: "var(--fg-3)", marginTop: 12, lineHeight: 1.45 }}>Suất ăn nhà máy — đăng ký, nhận cơm bằng thẻ Zalo.</div>
 
       <div style={{ marginTop: "auto", background: "var(--fd-wd-card)", color: "var(--fg-1)", borderRadius: 22, padding: 18, border: "1px solid var(--fd-wd-line)", boxShadow: "inset 0 0 0 2px var(--fd-wd-solid), 0 14px 32px -18px color-mix(in srgb, var(--fd-wd-solid) 60%, transparent)" }}>
         {phase === "link" ? (

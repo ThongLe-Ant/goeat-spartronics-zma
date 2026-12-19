@@ -15,16 +15,22 @@ import { API_MODE } from "./config";
 import type {
   BatchOrderInput,
   BatchOrderResult,
+  ExtraPortionRow,
+  ExtraPortionsData,
   RegistrationBoard,
   RegistrationPick,
   RegistrationSaveResult,
+  SaveExtraPortionInput,
   StaffEmployeeHit,
   WeeklyMenuData,
 } from "./types";
 import {
+  mockDeleteExtraPortion,
+  mockFetchExtraPortions,
   mockProxyBatchOrder,
   mockProxyWeekMenu,
   mockRegistrationBoard,
+  mockSaveExtraPortion,
   mockSaveRegistrations,
   mockStaffEmployees,
 } from "./mock/hr.mock";
@@ -59,3 +65,25 @@ export const saveRegistrations = (employeeId: number, date: string, picks: Regis
         body: { employeeId, date, picks },
       }).then((r) => r.data)
     : mockSaveRegistrations(employeeId, date, picks);
+
+// ---- Suất phát sinh (Extra portions) ----------------------------------------
+export const fetchExtraPortions = (date: string): Promise<ExtraPortionsData> =>
+  live
+    ? api<{ data: ExtraPortionsData }>(`/api/zma/staff/extra-portions?date=${encodeURIComponent(date)}`).then((r) => r.data)
+    : mockFetchExtraPortions(date);
+
+export const saveExtraPortion = (input: SaveExtraPortionInput): Promise<ExtraPortionRow> =>
+  live
+    ? api<{ message?: string; data: ExtraPortionRow }>("/api/zma/staff/extra-portions", {
+        method: "PUT",
+        body: input,
+      }).then((r) => r.data)
+    : mockSaveExtraPortion(input);
+
+export const deleteExtraPortion = (id: number): Promise<{ ok: boolean }> =>
+  live
+    ? api<{ ok: boolean }>(`/api/zma/staff/extra-portions/${id}`, {
+        method: "DELETE",
+      })
+    : mockDeleteExtraPortion(id);
+

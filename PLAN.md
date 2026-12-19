@@ -1218,3 +1218,58 @@ là class mới, trang đó đếm được 0 phần tử dùng nó; `.ge-daycar
 `#8FD3B0`, bóng xanh y như cũ). `npx tsc --noEmit` sạch.
 
 **Chưa làm:** trang chủ vẫn chưa có khối việc (đề xuất cũ, chưa được duyệt).
+
+---
+
+## 13. Căn-tin Pre-order & Thanh toán PayOS trên GoEat ZMA (2026-09-15)
+
+### 13.1. Bối cảnh & Mục tiêu nghiệp vụ
+- Bên cạnh các suất cơm ca chính (trưa, tối) theo định mức, Căn-tin phục vụ thêm các món ăn sáng (phở, hủ tiếu, bánh mì...), bánh kẹo & nước giải khát theo hình thức **đặt trước (Pre-order)**.
+- Nhân viên công ty có thể đặt món ăn sáng từ hôm trước trên GoEat Zalo Mini App và thanh toán chuyển khoản trước qua cổng **PayOS** (chuẩn Napas 247 tương tự mô hình cổng PayOS của App Vinh Hoa).
+- **Quy trình khép kín:**
+  1. **Đặt món & Thanh toán:** Nhân viên chọn món ăn sáng trên ZMA → chọn hình thức PayOS → quét mã QR / chuyển khoản với nội dung định danh `order_code`.
+  2. **Báo có tự động:** Ngân hàng báo có → Webhook PayOS tự động đánh dấu đơn `payment_status = 'paid'`.
+  3. **Chuẩn bị bếp:** Bếp căn-tin nhận số liệu tổng hợp trên màn hình quản lý đơn và báo cáo sơ chế.
+  4. **Nhận món 5s:** Sáng hôm sau (05:00 - 09:30), nhân viên chỉ cần quẹt thẻ tại quầy/máy phát duy nhất `/pickup` trên web. Hệ thống tự động nhận diện đơn sáng của nhân viên, phát chuông chime, xướng tên và hiển thị khay ăn nóng sốt.
+
+---
+
+### 13.2. Hợp đồng API BFF trên backend `tanloc-spartronics` (`/api/zma/canteen/*`)
+Tất cả endpoint đều được bảo vệ bởi `zmaHandler` với ZMA Bearer token và hỗ trợ CORS cho Zalo Mini App (`https://h5.zdn.vn`):
+
+| Phương thức | Endpoint | Chức năng | Input / Query | Output |
+|---|---|---|---|---|
+| `GET` | `/api/zma/canteen/catalog` | Tải thực đơn & danh mục mặt hàng căn-tin | `?date=YYYY-MM-DD` | `{ categories: [], items: [] }` |
+| `POST` | `/api/zma/canteen/orders` | Đặt đơn căn-tin cho nhân viên đang đăng nhập | `{ pickup_date, pickup_time_slot, payment_method, note, items: [{ canteen_item_id, quantity }] }` | `{ message, data: CanteenOrderDTO }` kèm `payment_link` nếu chọn PayOS |
+| `GET` | `/api/zma/canteen/orders` | Danh sách lịch sử đơn căn-tin của nhân viên | Không | `{ data: CanteenOrderDTO[] }` |
+| `POST` | `/api/zma/canteen/orders/:id/cancel` | Huỷ đơn trước giờ chốt | `:id` (order_id) | `{ message, data: { success: true } }` |
+| `GET` | `/api/zma/canteen/orders/:id/status` | Kiểm tra trạng thái thanh toán từ PayOS | `:id` (order_id) | `{ data: { payment_status, matched, amount, ... } }` |
+| `POST` | `/api/canteen/webhook/payos` | Webhook công khai nhận báo có tức thì từ PayOS | PayOS Webhook Payload (có `signature`) | `{ success: true }` |
+
+---
+
+### 13.3. Luồng thanh toán PayOS trên Zalo Mini App
+1. **Khởi tạo đơn hàng:** Khi nhân viên chọn phương thức `payos`, backend gọi `@payos/node` sinh link thanh toán `createPayOSPaymentLink`.
+2. **Dữ liệu trả về client ZMA:**
+   - `qrCode`: Chuỗi VietQR EMVCo Napas 247.
+   - `bin`, `accountNumber`, `accountName`, `amount`, `description`: Thông tin tài khoản ảo/ngân hàng.
+   - `checkoutUrl`: Đường dẫn trang thanh toán PayOS.
+3. **Trải nghiệm trên ZMA:**
+   - Pop-up VietQR hiển thị mã QR kèm nút "Sao chép số tài khoản", "Sao chép nội dung", và nút "Mở cổng thanh toán PayOS".
+   - Client ZMA duy trì polling nhẹ mỗi 2.5s vào `/api/zma/canteen/orders/:id/status`.
+   - Ngay khi PayOS xác nhận giao dịch thành công (qua Webhook hoặc API query), màn hình tự động chuyển sang trạng thái "Đặt món thành công! Bếp đã ghi nhận đơn".
+4. **Hình thức thanh toán dự phòng:** ZMA cũng hỗ trợ phương thức "Khấu trừ lương" và "Tiền mặt tại quầy" cho nhân viên không dùng Internet Banking.
+
+---
+
+### 13.4. Trạng thái thực thi
+- **Backend BFF (`tanloc-spartronics`):**
+  - Đã triển khai đầy đủ 4 route tại `src/app/api/zma/canteen/` (`catalog`, `orders`, `cancel`, `status`).
+  - Đã vượt qua toàn bộ 8 bài unit test kiểm thử tại `src/__tests__/api/zma-canteen.test.ts`.
+  - Type-check, Lint và 79/79 test suites backend đạt 100% xanh.
+- **Tầng SDK Client (`goeat-zma`):**
+  - Đã bổ sung types: `ZmaCanteenItem`, `ZmaCanteenCatalog`, `ZmaCanteenOrder`, `ZmaPayOSPaymentLink` trong `src/api/types.ts`.
+  - Đã tạo module gọi API `src/api/canteen.ts` (`getCanteenCatalog`, `createCanteenOrder`, `getMyCanteenOrders`, `cancelCanteenOrder`, `checkCanteenOrderStatus`).
+- **Tầng Giao diện Client (`goeat-zma`):**
+  - Màn hình đặt món căn-tin, giỏ hàng, và modal thanh toán VietQR PayOS sẽ được tích hợp vào navigation của Mini App theo thiết kế chung.
+

@@ -22,14 +22,39 @@ const savingAtom = atom<Record<string, true>>({});
 const savedFlashAtom = atom<Record<string, number>>({});
 const bootstrapAtom = atom<Bootstrap | null>(null);
 
-// Hàng đợi ghi tuần tự: server có unique (employee, date, meal_time) nên hai
-// lần chạm nhanh vào cùng ô phải đến server theo đúng thứ tự.
+// Hàng đợi ghi tuần tự + bộ đếm phiên tải để `load(true)` cũ không đè lên ghi mới.
 let writeQueue: Promise<unknown> = Promise.resolve();
+let pendingWrites = 0;
+let loadEpoch = 0;
 const enqueue = <T,>(fn: () => Promise<T>) => {
+  pendingWrites++;
   const p = writeQueue.then(fn, fn);
-  writeQueue = p.catch(() => undefined);
+  writeQueue = p
+    .catch(() => undefined)
+    .finally(() => {
+      pendingWrites = Math.max(0, pendingWrites - 1);
+    });
   return p;
 };
+
+/** Xóa sạch toàn bộ cache phiên (khi 401 hoặc đăng xuất đổi tài khoản). */
+export function useResetSession() {
+  const setBoot = useSetAtom(bootstrapAtom);
+  const setWeek = useSetAtom(weekMenuAtom);
+  const setStatus = useSetAtom(weekStatusAtom);
+  const setError = useSetAtom(weekErrorAtom);
+  const setSaving = useSetAtom(savingAtom);
+  const setFlash = useSetAtom(savedFlashAtom);
+  return useCallback(() => {
+    loadEpoch++;
+    setBoot(null);
+    setWeek(null);
+    setStatus("idle");
+    setError(null);
+    setSaving({});
+    setFlash({});
+  }, [setBoot, setWeek, setStatus, setError, setSaving, setFlash]);
+}
 
 /** Mốc chốt đăng ký của một ô (epoch ms, giờ VN +07:00 không DST). */
 function lockAtMs(date: string, s: WeeklyShift): number {
@@ -66,13 +91,17 @@ export function useWeekMenu() {
   const [savedFlash, setSavedFlash] = useAtom(savedFlashAtom);
   const load = useCallback(
     async (silent = false) => {
+      const epoch = ++loadEpoch;
       if (!silent) setStatus("loading");
       try {
         const d = await fetchWeekMenu();
+        // Nếu có lệnh ghi mới hơn hoặc phiên đã reset, không ghi đè state lạc quan
+        if (epoch !== loadEpoch || (silent && pendingWrites > 0)) return;
         setData(d);
         setStatus("ready");
         setError(null);
       } catch (e: any) {
+        if (epoch !== loadEpoch) return;
         if (!silent) {
           setStatus("error");
           setError(e?.message ?? "Không tải được thực đơn");
@@ -109,10 +138,11 @@ export function useWeekMenu() {
   const isCellLocked = useCallback((day: WeeklyDay, shiftId: number) => day.isLocked || !!day.lockedShifts[shiftId], []);
   const pickedOf = useCallback((day: WeeklyDay, shiftId: number): number | undefined => day.orders[shiftId], []);
 
-  /** Ghi một ô: lạc quan ➝ server ➝ lỗi thì hoàn. */
+  /** Ghi một ô: lạc quan ➝ server ➝ lỗi thì nạp lại từ server. */
   const persist = useCallback(
     (day: WeeklyDay, shiftId: number, next: number | null) => {
       const k = cellKey(day.date, shiftId);
+      const writeEpoch = ++loadEpoch;
 
       setData((cur) =>
         cur &&
@@ -121,11 +151,8 @@ export function useWeekMenu() {
           const entitlements = { ...(d.entitlements ?? {}) };
           if (next == null) {
             delete orders[shiftId];
-            delete entitlements[shiftId];
           } else {
             orders[shiftId] = next;
-            // Chưa biết server gắn nhãn gì — bỏ nhãn cũ, chờ kết quả.
-            delete entitlements[shiftId];
           }
           return { ...d, orders, entitlements };
         }),
@@ -139,6 +166,7 @@ export function useWeekMenu() {
               ? { ordersToSave: [], ordersToDelete: [{ meal_date: day.date, meal_time_id: shiftId }] }
               : { ordersToSave: [{ meal_date: day.date, meal_time_id: shiftId, menu_line_id: next }], ordersToDelete: [] },
           );
+          if (writeEpoch > loadEpoch) return;
           const noPortion = !!res.noPortion?.some((c) => c.meal_date === day.date && c.meal_time_id === shiftId);
           if (noPortion) {
             setData((cur) => cur && patchDay(cur, day.date, (d) => ({ ...d, entitlements: { ...(d.entitlements ?? {}), [shiftId]: "none" } })));
@@ -148,8 +176,6 @@ export function useWeekMenu() {
           setTimeout(() => setSavedFlash((f) => (f[k] ? { ...f, [k]: 0 } : f)), 2200);
         } catch (e: any) {
           toast.error(e?.message ?? "Lưu không thành công");
-          // Không hoàn tay bằng giá trị cũ trong closure: nếu NV đã bấm sang món khác,
-          // lệnh hoàn của request cũ sẽ xoá mất lựa chọn mới. Nạp lại là nguồn đúng duy nhất.
           void load(true);
         } finally {
           setSaving((s) => {
