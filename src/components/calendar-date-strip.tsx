@@ -13,7 +13,7 @@ export interface CalendarDateStripProps {
   onChange: (ymd: string) => void;
   /** Có nền trắng + viền đáy như thanh dính đầu trang hay nằm gọn trong vùng cuộn. */
   padded?: boolean;
-  /** Chia đều 100% chiều ngang khi số ngày <= 6 (Thực đơn tuần, Đặt hộ, Căn-tin). */
+  /** Chia đều 100% chiều ngang khi số ngày <= 7 (Thực đơn tuần T2–CN, Đặt hộ, Căn-tin). */
   fit?: boolean;
   /** Khoảng cách trên/dưới tuỳ ngữ cảnh. */
   marginTop?: number;
@@ -44,7 +44,7 @@ export function CalendarDateStrip({
   const today = ymdVN();
   const tomorrow = addDays(today, 1);
   const activeRef = useRef<HTMLButtonElement | null>(null);
-  const shouldFit = fit && dates.length > 0 && dates.length <= 6;
+  const shouldFit = fit && dates.length > 0 && dates.length <= 7;
   const hasAnyIndicator = !!dotOf || !!lockedOf;
 
   useEffect(() => {
@@ -69,7 +69,7 @@ export function CalendarDateStrip({
             }
           : {
               display: "flex",
-              gap: shouldFit ? 6 : 7,
+              gap: shouldFit ? (dates.length >= 7 ? 5 : 6) : 7,
               overflowX: shouldFit ? "visible" : "auto",
               marginTop,
               paddingTop: badgeOf ? 8 : 3,

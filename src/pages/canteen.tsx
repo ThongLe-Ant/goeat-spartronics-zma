@@ -105,10 +105,17 @@ export default function CanteenPage() {
     setCatStatus("loading");
     setCatError(null);
     try {
-      const res = await getCanteenCatalog(targetDate);
+      // Luôn gửi kèm ngày nhận (mặc định ngày mai) để server lọc đúng thực đơn theo ngày,
+      // tránh trả toàn bộ danh mục chưa lọc khiến bấm đặt báo "không phục vụ vào ngày ...".
+      const probeDate = targetDate || addDays(ymdVN(), 1);
+      let res = await getCanteenCatalog(probeDate);
       if (seq !== catalogSeq.current) return;
       const firstOpen = res.first_order_date ?? addDays(ymdVN(), res.order_lead_days ?? 2);
       const resolvedDate = targetDate || firstOpen;
+      if (!targetDate && resolvedDate !== probeDate) {
+        res = await getCanteenCatalog(resolvedDate);
+        if (seq !== catalogSeq.current) return;
+      }
       setCatalog(res);
       setActiveCat((cur) => res.categories.some((c) => c.code === cur) ? cur : "all");
       setCatStatus("ready");
@@ -246,6 +253,24 @@ export default function CanteenPage() {
     () => orders.filter((o) => o.status === "confirmed").length,
     [orders]
   );
+
+  const clearCart = () => {
+    if (submitting || !pickupDate) return;
+    setDayCart((prev) => {
+      if (!prev[pickupDate]) return prev;
+      const copy = { ...prev };
+      delete copy[pickupDate];
+      return copy;
+    });
+    setNotes((prev) => {
+      if (!prev[pickupDate]) return prev;
+      const copy = { ...prev };
+      delete copy[pickupDate];
+      return copy;
+    });
+    closeCart();
+    toast("Đã xoá giỏ hàng");
+  };
 
   const changeQty = (item: ZmaCanteenItem, delta: number) => {
     if (submitting || catStatus !== "ready" || !pickupDate || (item.is_sold_out && delta > 0)) return;
@@ -763,15 +788,39 @@ export default function CanteenPage() {
                   Nhận món: {pickupDate ? `${weekdayFullVN(pickupDate)}, ${dayMonth(pickupDate)}` : "—"} · {pickupTime}
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={submitting}
-                aria-label="Đóng giỏ hàng"
-                onClick={closeCart}
-                style={{ width: 34, height: 34, borderRadius: 999, border: "none", background: "var(--bg-soft)", color: "var(--fg-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-              >
-                <I.x size={18} />
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  disabled={submitting || cartLines.length === 0}
+                  onClick={clearCart}
+                  style={{
+                    height: 34,
+                    padding: "0 10px",
+                    borderRadius: 999,
+                    border: "1px solid color-mix(in srgb, var(--fd-lock) 25%, transparent)",
+                    background: "color-mix(in srgb, var(--fd-lock) 8%, #fff)",
+                    color: "var(--fd-lock)",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    cursor: submitting ? "not-allowed" : "pointer",
+                  }}
+                >
+                  <I.trash size={13.5} />
+                  Xoá giỏ
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  aria-label="Đóng giỏ hàng"
+                  onClick={closeCart}
+                  style={{ width: 34, height: 34, borderRadius: 999, border: "none", background: "var(--bg-soft)", color: "var(--fg-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                >
+                  <I.x size={18} />
+                </button>
+              </div>
             </div>
 
             <div className="no-scrollbar" style={{ flex: 1, overflowY: "auto", padding: "14px 18px" }}>

@@ -20,7 +20,7 @@ export default function QrTabPage() {
           {weekdayFullVN(today)} · {dayMonth(today)}
         </div>
       </div>
-      <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px calc(var(--safe-bottom) + 112px)", display: "flex", flexDirection: "column", alignItems: "center" }} className="no-scrollbar">
+      <div style={{ flex: 1, overflowY: "auto", padding: "10px 16px calc(var(--safe-bottom) + 112px)", display: "flex", flexDirection: "column", alignItems: "center" }} className="no-scrollbar">
         {data ? (
           <PickupCardBody card={data} onDark onGoWeekly={() => navigate("/weekly")} />
         ) : error ? (

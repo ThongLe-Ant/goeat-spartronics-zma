@@ -304,9 +304,10 @@ button {
   &::after {
     content: "";
     position: absolute;
-    inset: -1px;
+    inset: 0;
     border: 2px solid var(--fd-wd-solid);
     border-radius: inherit;
+    pointer-events: none;
     clip-path: polygon(0 0, 20% 0, 20% 20%, 80% 20%, 80% 0, 100% 0,
       100% 20%, 80% 20%, 80% 80%, 100% 80%, 100% 100%, 80% 100%,
       80% 80%, 20% 80%, 20% 100%, 0 100%, 0 80%, 20% 80%, 20% 20%, 0 20%);

@@ -18,7 +18,7 @@ import { ShiftChips } from "@/components/ordering/shift-chips";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import type { WeeklyDay, WeeklyShift, ZmaCanteenCatalog, ZmaCanteenItem, ZmaCanteenOrder } from "@/api/types";
 import { getCanteenCatalog, getMyCanteenOrders } from "@/api/canteen";
-import { cutoffText, dayKind, dayMonth, hmToMin, hmVN, splitDishName, weekdayFullVN, weekdayVN, ymdVN } from "@/lib/date-vn";
+import { addDays, cutoffText, dayKind, dayMonth, hmToMin, hmVN, splitDishName, weekdayFullVN, weekdayVN, ymdVN } from "@/lib/date-vn";
 import { useMinuteClock } from "@/hooks";
 import { PICKUP_MINUTES } from "@/lib/serving-now";
 import { endMin, openMin } from "@/lib/shift-window";
@@ -160,8 +160,19 @@ export default function HomePage() {
   const [canteenOrders, setCanteenOrders] = useState<ZmaCanteenOrder[]>([]);
   useEffect(() => {
     let alive = true;
-    getCanteenCatalog()
-      .then((c) => alive && setCanteenCat(c))
+    const probeDate = addDays(ymdVN(), 1);
+    getCanteenCatalog(probeDate)
+      .then((c) => {
+        if (!alive) return;
+        const firstOpen = c.first_order_date;
+        if (firstOpen && firstOpen !== probeDate) {
+          void getCanteenCatalog(firstOpen).then((next) => {
+            if (alive) setCanteenCat(next);
+          });
+          return;
+        }
+        setCanteenCat(c);
+      })
       .catch(() => {});
     getMyCanteenOrders()
       .then((o) => alive && setCanteenOrders(o))
