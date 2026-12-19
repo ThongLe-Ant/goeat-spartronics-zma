@@ -159,7 +159,7 @@ export default function ProfilePage() {
           Đăng xuất
         </Btn>
         <div style={{ textAlign: "center", fontSize: 11.5, color: "var(--fg-4)", marginTop: 14 }}>
-          GoEat Spartronics · {TENANT} · {API_MODE === "mock" ? "dữ liệu thử" : "kết nối máy chủ"}
+          GoEat · {TENANT} · {API_MODE === "mock" ? "dữ liệu thử" : "kết nối máy chủ"}
         </div>
       </div>
 
