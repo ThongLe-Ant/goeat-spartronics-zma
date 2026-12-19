@@ -13,6 +13,7 @@ type Phase = "ok" | "welcome" | "link" | "error";
 
 const LINK_HINT: Partial<Record<string, string>> = {
   EMPLOYEE_NOT_FOUND: "Không tìm thấy mã nhân viên này. Kiểm tra lại mã trên thẻ.",
+  PHONE_AMBIGUOUS: "Số Zalo khớp nhiều hồ sơ nhân viên. Nhập mã nhân viên trên thẻ để xác nhận đúng hồ sơ của bạn.",
   PHONE_MISMATCH: "Hồ sơ này đã có số điện thoại khác. Liên hệ HR để cập nhật.",
   ALREADY_LINKED: "Mã nhân viên này đã liên kết với một tài khoản Zalo khác.",
   ZALO_PHONE_UNAVAILABLE: "Không lấy được số điện thoại Zalo. Thử lại và bấm Cho phép.",
@@ -57,7 +58,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     } catch (e) {
       const c = authErrorCode(e);
       if (c === "NEED_LINK") setPhase("link");
-      else {
+      else if (c === "PHONE_AMBIGUOUS") {
+        setPhase("link");
+        setError(LINK_HINT.PHONE_AMBIGUOUS ?? null);
+      } else {
         setPhase("error");
         setError(formatAuthError(e, "Không đăng nhập được. Vui lòng thử lại."));
       }
