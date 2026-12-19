@@ -1,5 +1,6 @@
-// GoEat ZMA — cổng đăng nhập. Mock: cho qua ngay. Live: phải có bearer token,
-// không có thì đăng nhập Zalo; BFF báo NEED_LINK thì hỏi mã NV để liên kết.
+// GoEat ZMA — cổng đăng nhập chuẩn chính sách xét duyệt Zalo Mini App.
+// Mock: cho qua ngay. Live: hiện màn giới thiệu & giải thích rõ mục đích xin
+// số điện thoại trước khi gọi getPhoneNumber() — KHÔNG tự bật popup khi vừa mở app.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { authErrorCode, isLive, linkEmployee, loginWithZalo } from "@/api/auth";
 import { UNAUTHORIZED_EVENT } from "@/api/client";
@@ -8,7 +9,7 @@ import { useResetSession } from "@/state/ordering";
 import { Btn, Field } from "./ui";
 import { GoEatLogo, I } from "./icons";
 
-type Phase = "ok" | "login" | "link" | "error";
+type Phase = "ok" | "welcome" | "link" | "error";
 
 const LINK_HINT: Partial<Record<string, string>> = {
   EMPLOYEE_NOT_FOUND: "Không tìm thấy mã nhân viên này. Kiểm tra lại mã trên thẻ.",
@@ -21,20 +22,28 @@ const LINK_HINT: Partial<Record<string, string>> = {
 
 function formatAuthError(e: unknown, fallback: string): string {
   const c = authErrorCode(e);
-  const hint = LINK_HINT[c ?? ""];
-  const raw = e instanceof Error ? e.message?.trim() : "";
-  if (hint) {
-    if (raw && raw !== hint && (c === "ZALO_TOKEN_INVALID" || c === "ZALO_PHONE_UNAVAILABLE")) {
-      return `${hint}\nChi tiết: ${raw}`;
+  if (c && LINK_HINT[c]) return LINK_HINT[c]!;
+  // Xử lý object lỗi từ zmp-sdk khi người dùng bấm Từ chối / Huỷ cấp quyền SĐT.
+  if (e && typeof e === "object") {
+    const code = (e as { code?: number }).code;
+    if (code === -2002 || code === -2003) {
+      return "Bạn chưa cấp quyền chia sẻ số điện thoại. Bấm nút bên dưới và chọn Cho phép để tiếp tục.";
     }
-    return hint;
+    const msg = (e as { message?: unknown }).message;
+    if (typeof msg === "string" && msg.trim()) return msg.trim();
   }
-  return raw || fallback;
+  return fallback;
 }
+
+const FEATURES = [
+  { icon: <I.calendar size={17} />, text: "Xem thực đơn tuần & đổi món trước giờ chốt ca" },
+  { icon: <I.qr size={17} />, text: "Quét mã QR nhận suất ăn nhanh ngay tại quầy" },
+  { icon: <I.cart size={17} />, text: "Đặt trước đồ ăn sáng, thức uống tại căn-tin" },
+];
 
 export default function AuthGate({ children }: { children: ReactNode }) {
   const resetSession = useResetSession();
-  const [phase, setPhase] = useState<Phase>(() => (!isLive || getToken() ? "ok" : "login"));
+  const [phase, setPhase] = useState<Phase>(() => (!isLive || getToken() ? "ok" : "welcome"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -50,7 +59,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       if (c === "NEED_LINK") setPhase("link");
       else {
         setPhase("error");
-        setError(formatAuthError(e, "Không đăng nhập được."));
+        setError(formatAuthError(e, "Không đăng nhập được. Vui lòng thử lại."));
       }
     } finally {
       setBusy(false);
@@ -65,22 +74,19 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       await linkEmployee(code);
       setPhase("ok");
     } catch (e) {
-      setError(formatAuthError(e, "Không liên kết được."));
+      setError(formatAuthError(e, "Không liên kết được. Vui lòng thử lại."));
     } finally {
       setBusy(false);
     }
   }, [code]);
 
-  // Tự đăng nhập lần đầu; đăng nhập lại khi BFF trả 401 (token hết hạn / thu hồi).
-  useEffect(() => {
-    if (phase === "login" && !busy && !error) login();
-  }, [phase, busy, error, login]);
+  // Quay về màn chào đăng nhập khi BFF trả 401 (token hết hạn / bị thu hồi).
   useEffect(() => {
     if (!isLive) return;
     const onUnauthorized = () => {
       resetSession();
-      setError(null);
-      setPhase("login");
+      setError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+      setPhase("welcome");
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
@@ -89,33 +95,65 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (phase === "ok") return <>{children}</>;
 
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-page)", color: "var(--fg-1)", padding: "calc(var(--safe-top) + 48px) 24px 32px" }}>
-      <GoEatLogo size={42} />
-      <div style={{ fontSize: 14.5, color: "var(--fg-3)", marginTop: 12, lineHeight: 1.45 }}>Suất ăn nhà máy — đăng ký, nhận cơm bằng thẻ Zalo.</div>
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-page)", color: "var(--fg-1)", padding: "calc(var(--safe-top) + 36px) 22px calc(var(--safe-bottom) + 24px)", overflowY: "auto" }} className="no-scrollbar">
+      <div>
+        <GoEatLogo size={42} />
+        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--fd-wd-deep)", letterSpacing: "0.04em", textTransform: "uppercase", marginTop: 10 }}>
+          Spartronics Việt Nam
+        </div>
+        <div style={{ fontSize: 14.5, color: "var(--fg-3)", marginTop: 6, lineHeight: 1.5 }}>
+          Suất ăn nhà máy — đăng ký thực đơn tuần, đặt căn-tin và nhận cơm bằng thẻ QR trên Zalo.
+        </div>
 
-      <div style={{ marginTop: "auto", background: "var(--fd-wd-card)", color: "var(--fg-1)", borderRadius: 22, padding: 18, border: "1px solid var(--fd-wd-line)", boxShadow: "inset 0 0 0 2px var(--fd-wd-solid), 0 14px 32px -18px color-mix(in srgb, var(--fd-wd-solid) 60%, transparent)" }}>
-        {phase === "link" ? (
-          <>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>Liên kết hồ sơ nhân viên</div>
-            <div style={{ fontSize: 13.5, color: "var(--fg-3)", marginTop: 4, lineHeight: 1.45 }}>Số Zalo của bạn chưa có trong hồ sơ nhân sự. Nhập mã nhân viên trên thẻ để liên kết lần đầu.</div>
-            <div style={{ marginTop: 14 }}>
-              <Field label="Mã nhân viên" value={code} onChange={(v) => setCode(v.toUpperCase())} placeholder="VD: SP04821" icon={<I.user size={17} />} error={error} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 22 }}>
+          {FEATURES.map((f, idx) => (
+            <div key={idx} style={{ display: "flex", alignItems: "center", gap: 11 }}>
+              <span style={{ width: 34, height: 34, borderRadius: 11, background: "var(--fd-wd-track)", color: "var(--fd-wd-solid)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                {f.icon}
+              </span>
+              <span style={{ fontSize: 13.5, fontWeight: 500, color: "var(--fg-2)", lineHeight: 1.4 }}>{f.text}</span>
             </div>
-            <Btn full size="lg" style={{ marginTop: 12 }} disabled={busy} onClick={link} icon={<I.check size={18} />}>
-              {busy ? "Đang liên kết…" : "Liên kết & đăng nhập"}
-            </Btn>
-          </>
-        ) : (
-          <>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{phase === "error" ? "Chưa đăng nhập được" : "Đang đăng nhập bằng Zalo…"}</div>
-            <div style={{ fontSize: 13.5, color: phase === "error" ? "var(--fd-lock)" : "var(--fg-3)", marginTop: 4, lineHeight: 1.45, whiteSpace: "pre-line" }}>
-              {error ?? "Cho phép chia sẻ số điện thoại để GoEat tìm hồ sơ nhân viên của bạn."}
-            </div>
-            <Btn full size="lg" style={{ marginTop: 14 }} disabled={busy} onClick={login} icon={<I.phone size={18} />}>
-              {busy ? "Đang xử lý…" : "Đăng nhập bằng Zalo"}
-            </Btn>
-          </>
-        )}
+          ))}
+        </div>
+      </div>
+
+      <div style={{ marginTop: "auto", paddingTop: 20 }}>
+        <div style={{ background: "var(--fd-wd-card)", color: "var(--fg-1)", borderRadius: 22, padding: 18, border: "1px solid var(--fd-wd-line)", boxShadow: "inset 0 0 0 2px var(--fd-wd-solid), 0 14px 32px -18px color-mix(in srgb, var(--fd-wd-solid) 60%, transparent)" }}>
+          {phase === "link" ? (
+            <>
+              <div style={{ fontWeight: 700, fontSize: 16 }}>Liên kết hồ sơ nhân viên</div>
+              <div style={{ fontSize: 13.5, color: "var(--fg-3)", marginTop: 4, lineHeight: 1.45 }}>
+                Số Zalo của bạn chưa có trong hồ sơ nhân sự. Nhập mã nhân viên trên thẻ để liên kết lần đầu.
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <Field label="Mã nhân viên" value={code} onChange={(v) => setCode(v.toUpperCase())} placeholder="VD: SP04821" icon={<I.user size={17} />} error={error} />
+              </div>
+              <Btn full size="lg" style={{ marginTop: 12 }} disabled={busy} onClick={link} icon={<I.check size={18} />}>
+                {busy ? "Đang liên kết…" : "Liên kết & đăng nhập"}
+              </Btn>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => { setError(null); setPhase("welcome"); }}
+                style={{ marginTop: 10, width: "100%", background: "transparent", border: "none", color: "var(--fg-3)", fontSize: 13, fontWeight: 600, padding: "4px 0", cursor: "pointer", font: "inherit" }}
+              >
+                Quay lại
+              </button>
+            </>
+          ) : (
+            <>
+              <div style={{ fontWeight: 700, fontSize: 16 }}>
+                {phase === "error" ? "Chưa đăng nhập được" : "Đăng nhập bằng tài khoản Zalo"}
+              </div>
+              <div style={{ fontSize: 13.5, color: error ? "var(--fd-lock)" : "var(--fg-3)", marginTop: 5, lineHeight: 1.48 }}>
+                {error ?? "GoEat sử dụng số điện thoại Zalo của bạn để đối chiếu hồ sơ nhân viên nội bộ và cấp thẻ nhận cơm."}
+              </div>
+              <Btn full size="lg" style={{ marginTop: 14 }} disabled={busy} onClick={login} icon={<I.phone size={18} />}>
+                {busy ? "Đang xác thực…" : "Cho phép & đăng nhập bằng Zalo"}
+              </Btn>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
