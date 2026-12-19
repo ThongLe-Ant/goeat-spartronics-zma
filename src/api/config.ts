@@ -1,8 +1,11 @@
 // GoEat ZMA — cấu hình API theo tenant.
-// `VITE_API_MODE=live` ➝ gọi BFF `${VITE_API_BASE_URL}/api/zma/*`.
-// Mặc định `mock` vì backend spartronics đang chạy bản cũ (PLAN.md §7.0).
-export const API_BASE: string = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
-export const API_MODE: "mock" | "live" = (import.meta.env.VITE_API_MODE as string | undefined) === "live" ? "live" : "mock";
+// Mặc định `live` ➝ gọi BFF `${VITE_API_BASE_URL}/api/zma/*` (spartronics.goeat.vn).
+// Chỉ chạy dữ liệu giả lập khi đặt rõ `VITE_API_MODE=mock`.
+export const API_BASE: string = (
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "https://spartronics.goeat.vn"
+).replace(/\/$/, "");
+export const API_MODE: "mock" | "live" =
+  (import.meta.env.VITE_API_MODE as string | undefined) === "mock" ? "mock" : "live";
 export const TENANT: string = (import.meta.env.VITE_TENANT as string | undefined) ?? "spartronics";
 
 const TOKEN_KEY = "goeat.zma.token";

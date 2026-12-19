@@ -139,7 +139,7 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // ---- API ---------------------------------------------------------------------
 export async function mockBootstrap(): Promise<Bootstrap> {
   await delay(120);
-  return { employee: MOCK_EMPLOYEE, config: { tenant: "spartronics", hidePrice: true, deadlineHours: DEADLINE_HOURS, futureHorizonDays: FUTURE_HORIZON_DAYS }, staff: { canScan: true, canKitchen: true, canManual: true, canProxy: true, canRegView: true, canRegEdit: true, canReport: true, canTempCard: true } };
+  return { employee: MOCK_EMPLOYEE, config: { tenant: "spartronics", hidePrice: true, deadlineHours: DEADLINE_HOURS, futureHorizonDays: FUTURE_HORIZON_DAYS }, staff: { canScan: true, canKitchen: true, canManual: true, canProxy: true, canRegView: true, canRegEdit: true, canRegImport: true, canReport: true, canTempCard: true } };
 }
 
 function buildDay(date: string, today: string, now: number, orders: Record<string, StoredOrder>): WeeklyDay {

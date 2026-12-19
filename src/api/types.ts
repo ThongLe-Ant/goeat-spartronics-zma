@@ -151,6 +151,8 @@ export interface StaffAccess {
    * những việc phát sinh SAU hạn chốt (điều tăng ca, nghỉ đột xuất).
    */
   canRegEdit: boolean;
+  /** meal-registrations:import — nhập danh sách Chay / Thay thế theo ngày & ca. */
+  canRegImport?: boolean;
   /**
    * report:view — báo cáo phát món theo ngày.
    * Khác `canKitchen`: bảng bếp là HÔM NAY và chạy realtime để đứng quầy, còn
@@ -549,8 +551,8 @@ export interface DailyChoiceImportReport {
   removedCount?: number;
   skippedCount: number;
   bulkSplitWarnings?: string[];
-  errors: Array<{ row?: number; message?: string; text?: string }>;
-  warnings?: Array<{ row?: number; message?: string; text?: string }>;
+  errors: Array<string | { row?: number | null; column?: string | null; message?: string; text?: string }>;
+  warnings?: Array<string | { row?: number | null; column?: string | null; message?: string; text?: string }>;
   preview?: Array<{
     row: number;
     employee_code: string;

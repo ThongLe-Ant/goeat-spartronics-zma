@@ -15,6 +15,7 @@ const PERM_LABEL: Record<keyof StaffAccess, string> = {
   canProxy: "Đặt món hộ (ordering:proxy-order)",
   canRegView: "Xem đăng ký của nhân viên (meal-registrations:view)",
   canRegEdit: "Sửa đăng ký của nhân viên (meal-registrations:update)",
+  canRegImport: "Nhập danh sách Chay/Thay thế (meal-registrations:import)",
   canReport: "Báo cáo căn-tin (report:view)",
   canTempCard: "Cấp thẻ tạm (temp-card-issue:view)",
 };

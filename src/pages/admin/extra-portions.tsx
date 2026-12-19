@@ -304,28 +304,46 @@ function ImportChoiceSheet({
           </button>
         </div>
 
-        {report && (report.errors.length > 0 || (report.bulkSplitWarnings?.length ?? 0) > 0) && (
-          <div
-            style={{
-              padding: "10px 12px",
-              borderRadius: 12,
-              background: report.errors.length > 0 ? "var(--danger-50)" : "var(--warning-50)",
-              border: `1px solid ${report.errors.length > 0 ? "var(--danger-500)" : "var(--warning-500)"}`,
-              fontSize: 12,
-              color: report.errors.length > 0 ? "var(--danger-700)" : "var(--warning-700)",
-              display: "flex",
-              flexDirection: "column",
-              gap: 4,
-            }}
-          >
-            {report.errors.slice(0, 5).map((e, i) => (
-              <div key={i}>• {e.message ?? e.text ?? `Dòng ${e.row ?? "?"} lỗi`}</div>
-            ))}
-            {(report.bulkSplitWarnings ?? []).map((w, i) => (
-              <div key={`w-${i}`}>• {w}</div>
-            ))}
-          </div>
-        )}
+        {report &&
+          (report.errors.length > 0 ||
+            (report.warnings?.length ?? 0) > 0 ||
+            (report.bulkSplitWarnings?.length ?? 0) > 0) && (
+            <div
+              style={{
+                padding: "10px 12px",
+                borderRadius: 12,
+                background: report.errors.length > 0 ? "var(--danger-50)" : "var(--warning-50)",
+                border: `1px solid ${report.errors.length > 0 ? "var(--danger-500)" : "var(--warning-500)"}`,
+                fontSize: 12,
+                color: report.errors.length > 0 ? "var(--danger-700)" : "var(--warning-700)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+              }}
+            >
+              {report.errors.slice(0, 6).map((e, i) => {
+                const msg =
+                  typeof e === "string"
+                    ? e
+                    : e.row && e.row > 0
+                      ? `Dòng ${e.row}${e.column ? ` [${e.column}]` : ""}: ${e.message ?? e.text ?? "Lỗi dữ liệu"}`
+                      : (e.message ?? e.text ?? "Lỗi dữ liệu");
+                return <div key={`err-${i}`}>• {msg}</div>;
+              })}
+              {(report.warnings ?? []).slice(0, 5).map((w, i) => {
+                const msg =
+                  typeof w === "string"
+                    ? w
+                    : w.row && w.row > 0
+                      ? `Dòng ${w.row}: ${w.message ?? w.text ?? ""}`
+                      : (w.message ?? w.text ?? "");
+                return msg ? <div key={`warn-${i}`}>• {msg}</div> : null;
+              })}
+              {(report.bulkSplitWarnings ?? []).map((w, i) => (
+                <div key={`bw-${i}`}>• {w}</div>
+              ))}
+            </div>
+          )}
 
         <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
           <Btn variant="secondary" full onClick={onClose} disabled={uploading}>
@@ -577,7 +595,7 @@ function BulkTotalScreen() {
   const navigate = useNavigate();
   const boot = useBootstrap();
   const canEdit = !!boot?.staff?.canRegEdit;
-  const canImport = canEdit;
+  const canImport = boot?.staff?.canRegImport ?? canEdit;
 
   const today = ymdVN();
   const [date, setDate] = useState<string>(today);
