@@ -19,6 +19,19 @@ const LINK_HINT: Partial<Record<string, string>> = {
   DEV_LOGIN_DISABLED: "Máy chủ chưa bật đăng nhập thử (ZMA_DEV_LOGIN).",
 };
 
+function formatAuthError(e: unknown, fallback: string): string {
+  const c = authErrorCode(e);
+  const hint = LINK_HINT[c ?? ""];
+  const raw = e instanceof Error ? e.message?.trim() : "";
+  if (hint) {
+    if (raw && raw !== hint && (c === "ZALO_TOKEN_INVALID" || c === "ZALO_PHONE_UNAVAILABLE")) {
+      return `${hint}\nChi tiết: ${raw}`;
+    }
+    return hint;
+  }
+  return raw || fallback;
+}
+
 export default function AuthGate({ children }: { children: ReactNode }) {
   const resetSession = useResetSession();
   const [phase, setPhase] = useState<Phase>(() => (!isLive || getToken() ? "ok" : "login"));
@@ -37,7 +50,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       if (c === "NEED_LINK") setPhase("link");
       else {
         setPhase("error");
-        setError(LINK_HINT[c ?? ""] ?? (e as Error)?.message ?? "Không đăng nhập được.");
+        setError(formatAuthError(e, "Không đăng nhập được."));
       }
     } finally {
       setBusy(false);
@@ -52,8 +65,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       await linkEmployee(code);
       setPhase("ok");
     } catch (e) {
-      const c = authErrorCode(e);
-      setError(LINK_HINT[c ?? ""] ?? (e as Error)?.message ?? "Không liên kết được.");
+      setError(formatAuthError(e, "Không liên kết được."));
     } finally {
       setBusy(false);
     }
@@ -96,7 +108,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         ) : (
           <>
             <div style={{ fontWeight: 700, fontSize: 16 }}>{phase === "error" ? "Chưa đăng nhập được" : "Đang đăng nhập bằng Zalo…"}</div>
-            <div style={{ fontSize: 13.5, color: phase === "error" ? "var(--fd-lock)" : "var(--fg-3)", marginTop: 4, lineHeight: 1.45 }}>
+            <div style={{ fontSize: 13.5, color: phase === "error" ? "var(--fd-lock)" : "var(--fg-3)", marginTop: 4, lineHeight: 1.45, whiteSpace: "pre-line" }}>
               {error ?? "Cho phép chia sẻ số điện thoại để GoEat tìm hồ sơ nhân viên của bạn."}
             </div>
             <Btn full size="lg" style={{ marginTop: 14 }} disabled={busy} onClick={login} icon={<I.phone size={18} />}>

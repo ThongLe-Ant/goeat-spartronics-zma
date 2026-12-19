@@ -2,7 +2,7 @@
   "app": {
     "title": "GoEat",
     "id": "2600294893392654695",
-    "textColor": "white",
+    "textColor": "black",
     "statusBar": "transparent",
     "actionBarHidden": true,
     "hideIOSSafeAreaBottom": true,
