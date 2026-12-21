@@ -1,5 +1,6 @@
-// GoEat ZMA — fetch wrapper cho BFF /api/zma/*.
-import { API_BASE, getToken, setToken } from "./config";
+// GoEat ZMA — fetch wrapper cho BFF /api/zma/* (đa đơn vị theo getApiBase()).
+import { getApiBase, getToken, setToken } from "./config";
+import { getCurrentLocale, tStatic } from "@/i18n";
 
 /** Phát khi BFF trả 401 — AuthGate nghe để đăng nhập lại bằng Zalo. */
 export const UNAUTHORIZED_EVENT = "goeat:unauthorized";
@@ -16,11 +17,17 @@ export class ApiError extends Error {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal; timeoutMs?: number; baseUrl?: string; skipAuth?: boolean } = {}
+): Promise<T> {
   const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Accept-Language": getCurrentLocale(),
+  };
   if (init.body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
-  const token = getToken();
+  const token = init.skipAuth ? null : getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
@@ -35,9 +42,10 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     controller.abort();
   }, init.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
+  const base = (init.baseUrl ?? getApiBase()).replace(/\/$/, "");
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetch(`${base}${path}`, {
       method: init.method ?? (init.body !== undefined ? "POST" : "GET"),
       headers,
       body: isFormData ? (init.body as FormData) : init.body !== undefined ? JSON.stringify(init.body) : undefined,
@@ -47,7 +55,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     });
   } catch (err) {
     if (timedOut) {
-      throw new ApiError(408, "Kết nối quá thời gian. Vui lòng kiểm tra mạng và thử lại.");
+      throw new ApiError(408, tStatic("common.networkTimeout"));
     }
     throw err;
   } finally {

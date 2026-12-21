@@ -10,6 +10,7 @@
 //    tên, kết quả. Xếp chồng chục cái thẻ màu chỉ làm màn hình ồn mà không ai
 //    đọc.
 import { BeComMascot } from "@/components/be-com-mascot";
+import { useI18n } from "@/i18n";
 
 export type ResultTone = "ok" | "warn" | "bad";
 
@@ -35,6 +36,7 @@ const TONE: Record<ResultTone, { bg: string; bd: string; fg: string }> = {
 };
 
 export function LatestResult({ v }: { v: ResultView }) {
+  const { t: tr } = useI18n();
   const t = TONE[v.tone];
   return (
     <div style={{ borderRadius: 16, background: t.bg, border: `2px solid ${t.bd}`, padding: 16 }}>
@@ -64,7 +66,7 @@ export function LatestResult({ v }: { v: ResultView }) {
         {v.dept && <div style={{ fontSize: 12.5, color: "var(--fg-3)" }}>{v.dept}</div>}
         {v.dish && (
           <div style={{ fontSize: 16.5, marginTop: 4, color: "var(--fg-1)" }}>
-            <span style={{ color: "var(--fg-3)", fontSize: 13 }}>Món: </span>
+            <span style={{ color: "var(--fg-3)", fontSize: 13 }}>{tr("scan.dishPrefix")} </span>
             <b>{v.dish}</b>
           </div>
         )}

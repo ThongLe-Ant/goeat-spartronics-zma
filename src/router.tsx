@@ -7,6 +7,8 @@ import QrTabPage from "@/pages/qr-tab";
 import QrScreenPage from "@/pages/qr-screen";
 import OrdersPage from "@/pages/orders";
 import CanteenPage from "@/pages/canteen";
+import GroupOrderPage from "@/pages/group-order";
+import GroupSummaryPage from "@/pages/group-summary";
 import ProfilePage from "@/pages/profile";
 import EditProfilePage from "@/pages/profile/edit";
 import OpsPage from "@/pages/ops";
@@ -78,6 +80,8 @@ const router = createBrowserRouter(
         { path: "/qr/:day/:shift", element: <QrScreenPage />, handle: { back: true } },
         { path: "/orders", element: <OrdersPage />, handle: { nav: "emp" } },
         { path: "/canteen", element: <CanteenPage />, handle: { nav: "emp" } },
+        { path: "/group-order", element: <GroupOrderPage />, handle: { nav: "emp" } },
+        { path: "/group-summary", element: <GroupSummaryPage />, handle: { nav: "emp" } },
         { path: "/ops", element: <OpsPage />, handle: { back: true } },
         { path: "/profile", element: <ProfilePage />, handle: { nav: "emp" } },
         { path: "/profile/edit", element: <EditProfilePage />, handle: { back: true } },

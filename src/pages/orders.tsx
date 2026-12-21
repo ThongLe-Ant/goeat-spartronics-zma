@@ -13,6 +13,7 @@ import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import type { OrderHistoryItem, OrderingFoodItem } from "@/api/types";
 import { dayKind, dayMonth, formatPickupTime, splitDishName, weekdayFullVN, ymdVN } from "@/lib/date-vn";
 import { useOrderHistory } from "@/state/pickup";
+import { localizeShiftName, useI18n } from "@/i18n";
 
 type OrdersTab = "upcoming" | "past";
 
@@ -22,6 +23,7 @@ const KIND_ICON = { weekday: null, sat: I.party, sun: I.heart } as const;
 
 export default function OrdersPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const { data, error, loading, reload } = useOrderHistory();
   const [tab, setTab] = useState<OrdersTab>("upcoming");
   const today = ymdVN();
@@ -44,8 +46,8 @@ export default function OrdersPage() {
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-page)" }}>
       <ScreenHeader
-        title="Suất ăn của tôi"
-        subtitle={<span className="tnum">{upcoming.length} suất sắp tới</span>}
+        title={t("orders.myMeals")}
+        subtitle={<span className="tnum">{t("orders.upcomingCount", { count: upcoming.length })}</span>}
         onBack={() => window.history.state?.idx > 0 ? navigate(-1) : navigate("/", { replace: true })}
       />
       <div style={{ flexShrink: 0, padding: "8px 16px", background: "var(--bg-surface)", borderBottom: "1px solid var(--fd-wd-line)" }}>
@@ -73,7 +75,7 @@ export default function OrdersPage() {
                 transition: "all 140ms ease",
               }}
             >
-              Sắp tới
+              {t("orders.upcoming")}
               {upcoming.length > 0 && (
                 <span style={{ fontSize: 9.5, fontWeight: 800, padding: "0 5px", borderRadius: 999, background: tab === "upcoming" ? "rgba(255,255,255,0.25)" : "var(--bg-surface)", color: tab === "upcoming" ? "#fff" : "var(--fd-wd-deep)" }}>
                   {upcoming.length}
@@ -102,7 +104,7 @@ export default function OrdersPage() {
                 transition: "all 140ms ease",
               }}
             >
-              Lịch sử đã qua
+              {t("orders.pastHistory")}
               {past.length > 0 && (
                 <span style={{ fontSize: 9.5, fontWeight: 800, padding: "0 5px", borderRadius: 999, background: tab === "past" ? "rgba(255,255,255,0.25)" : "var(--bg-surface)", color: tab === "past" ? "#fff" : "var(--fd-wd-deep)" }}>
                   {past.length}
@@ -112,7 +114,7 @@ export default function OrdersPage() {
           </div>
 
           <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--fg-3)" }}>
-            {tab === "upcoming" ? "Chờ phục vụ" : "Đã hoàn thành"}
+            {tab === "upcoming" ? t("orders.awaitingServe") : t("orders.completed")}
           </span>
         </div>
       </div>
@@ -134,7 +136,7 @@ export default function OrdersPage() {
             </div>
           )
         ) : past.length === 0 ? (
-          <div style={{ textAlign: "center", color: "var(--fg-4)", padding: "40px 20px", fontSize: 13 }}>Chưa có lịch sử nhận cơm</div>
+          <div style={{ textAlign: "center", color: "var(--fg-4)", padding: "40px 20px", fontSize: 13 }}>{t("orders.noHistory")}</div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {past.map((o) => (
@@ -148,13 +150,15 @@ export default function OrdersPage() {
 }
 
 function EntitlementTag({ e }: { e: OrderHistoryItem["entitlement"] }) {
-  if (e === "ot") return <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--gold-deep)", background: "var(--gold-50)", border: "1px solid color-mix(in srgb, var(--gold) 35%, transparent)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>Tăng ca</span>;
-  if (e === "none") return <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--fg-3)", background: "var(--bg-muted)", border: "1px solid var(--border-default)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>Ngoài ca</span>;
+  const { t } = useI18n();
+  if (e === "ot") return <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--gold-deep)", background: "var(--gold-50)", border: "1px solid color-mix(in srgb, var(--gold) 35%, transparent)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>{t("home.entitlementOt")}</span>;
+  if (e === "none") return <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--fg-3)", background: "var(--bg-muted)", border: "1px solid var(--border-default)", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>{t("qr.outsideShift")}</span>;
   return null;
 }
 
 /** Thẻ suất ăn sắp tới — thiết kế đúng chuẩn DayCard của trang Đặt món */
 function UpcomingCard({ o, today, onQr, onEdit }: { o: OrderHistoryItem; today: string; onQr: () => void; onEdit: () => void }) {
+  const { locale, t } = useI18n();
   const { main, side } = splitDishName(o.food_name);
   const isToday = o.meal_date === today;
   const kind = dayKind(o.meal_date);
@@ -190,23 +194,23 @@ function UpcomingCard({ o, today, onQr, onEdit }: { o: OrderHistoryItem; today: 
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 14.5, fontWeight: 700, letterSpacing: "-0.01em", fontFamily: "var(--font-display)", color: "var(--fg-1)", whiteSpace: "nowrap" }}>
-            {isToday ? "Hôm nay" : weekdayFullVN(o.meal_date)}
+            {isToday ? t("common.today") : weekdayFullVN(o.meal_date, locale)}
             {KindIcon && <KindIcon size={14} sw={2.1} style={{ color: DAY_INK[kind] }} />}
             <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--fg-3)" }}>({dayMonth(o.meal_date)})</span>
           </div>
           <div className="tnum" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11.5, fontWeight: 600, color: "var(--fg-3)", marginTop: 2 }}>
             <I.clock size={11} sw={2.2} style={{ color: "var(--fd-accent-ink)", flexShrink: 0 }} />
-            <span>{o.meal_time_name} · Phát {o.serve_window}</span>
+            <span>{localizeShiftName(o.meal_time_name, locale)} · {t("orders.serveAt", { window: o.serve_window })}</span>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
           {isToday && (
             <span style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: "var(--fd-accent-solid)", color: "var(--fd-accent-on-solid)", boxShadow: "0 4px 10px -4px color-mix(in srgb, var(--fd-accent-solid) 70%, transparent)" }}>
-              Hôm nay
+              {t("common.today")}
             </span>
           )}
           <span style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 8px", borderRadius: 999, background: "var(--fd-wd-track)", color: "var(--fd-wd-deep)", border: "1px solid var(--fd-wd-line)" }}>
-            Chờ phát
+            {t("orders.pendingServe")}
           </span>
           <EntitlementTag e={o.entitlement} />
         </div>
@@ -264,7 +268,7 @@ function UpcomingCard({ o, today, onQr, onEdit }: { o: OrderHistoryItem; today: 
             }}
           >
             <I.qr size={14} sw={2.2} />
-            Mã QR
+            {t("nav.qr")}
           </button>
         ) : (
           <button
@@ -272,7 +276,7 @@ function UpcomingCard({ o, today, onQr, onEdit }: { o: OrderHistoryItem; today: 
             onClick={onEdit}
             className="ge-change-meal"
           >
-            Đổi món <I.chevR size={14} sw={2.1} />
+            {t("home.changeDish")} <I.chevR size={14} sw={2.1} />
           </button>
         )}
       </div>
@@ -282,6 +286,7 @@ function UpcomingCard({ o, today, onQr, onEdit }: { o: OrderHistoryItem; today: 
 
 /** Thẻ lịch sử đã qua — Tinh gọn, rõ ràng với dấu tích nhận cơm */
 function PastCard({ o }: { o: OrderHistoryItem }) {
+  const { locale, t } = useI18n();
   const { main, side } = splitDishName(o.food_name);
   const kind = dayKind(o.meal_date);
   const done = o.picked_up;
@@ -289,8 +294,8 @@ function PastCard({ o }: { o: OrderHistoryItem }) {
 
   const pickupClock = formatPickupTime(o.pickup_time);
   const status = done
-    ? { ink: "var(--fd-wd-deep)", bg: "var(--fd-wd-track)", text: pickupClock || "Đã nhận", Ico: I.check }
-    : { ink: "var(--fg-3)", bg: "var(--bg-muted)", text: "Không nhận", Ico: I.x };
+    ? { ink: "var(--fd-wd-deep)", bg: "var(--fd-wd-track)", text: pickupClock || t("home.pickedUp"), Ico: I.check }
+    : { ink: "var(--fg-3)", bg: "var(--bg-muted)", text: t("orders.notPicked"), Ico: I.x };
   const { Ico } = status;
 
   return (
@@ -321,7 +326,7 @@ function PastCard({ o }: { o: OrderHistoryItem }) {
           {side && <span style={{ fontWeight: 600, color: "var(--fg-3)", fontSize: 12 }}> + {side}</span>}
         </div>
         <div className="tnum" style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", fontSize: 11.5, fontWeight: 600, color: "var(--fg-3)", marginTop: 2 }}>
-          <span>{weekdayFullVN(o.meal_date)} · {o.meal_time_name}</span>
+          <span>{weekdayFullVN(o.meal_date, locale)} · {localizeShiftName(o.meal_time_name, locale)}</span>
           <EntitlementTag e={o.entitlement} />
         </div>
       </div>
@@ -351,14 +356,15 @@ function PastCard({ o }: { o: OrderHistoryItem }) {
 }
 
 function EmptyUpcoming({ onOrder }: { onOrder: () => void }) {
+  const { t } = useI18n();
   return (
     <div style={{ textAlign: "center", padding: "48px 20px" }}>
       <BeComMascot state="idle" size={94} className="mb-3" />
       <div style={{ fontSize: 16, fontWeight: 700, fontFamily: "var(--font-display)", color: "var(--fg-1)" }}>
-        Chưa có suất ăn sắp tới
+        {t("orders.emptyUpcoming")}
       </div>
       <div style={{ fontSize: 12.5, color: "var(--fg-3)", marginTop: 4, maxWidth: 240, margin: "4px auto 0" }}>
-        Bạn chưa đăng ký suất ăn nào cho các ca làm việc trong tuần.
+        {t("orders.emptyUpcomingDesc")}
       </div>
       <button
         type="button"
@@ -380,7 +386,7 @@ function EmptyUpcoming({ onOrder }: { onOrder: () => void }) {
           font: "inherit",
         }}
       >
-        <I.calendar size={15} /> Đặt món ngay
+        <I.calendar size={15} /> {t("orders.bookNow")}
       </button>
     </div>
   );

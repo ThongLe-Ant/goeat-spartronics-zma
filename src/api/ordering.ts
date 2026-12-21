@@ -17,5 +17,14 @@ export const batchOrder = (input: BatchOrderInput): Promise<BatchOrderResult> =>
 export const fetchPickupCard = (): Promise<PickupCardData> =>
   live ? api<{ data: PickupCardData }>("/api/zma/ticket").then((r) => r.data) : mockPickupCard();
 
+import type { Locale } from "@/i18n/types";
+
 export const fetchOrderHistory = (): Promise<OrderHistoryItem[]> =>
   live ? api<{ data: OrderHistoryItem[] }>("/api/zma/orders").then((r) => r.data) : mockOrderHistory();
+
+export const updatePreferredLanguage = (language: Locale): Promise<void> =>
+  live
+    ? api("/api/zma/profile/language", { method: "PUT", body: { language } })
+        .then(() => undefined)
+        .catch(() => undefined)
+    : Promise.resolve();

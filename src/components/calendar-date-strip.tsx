@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import { I } from "@/components/icons";
 import { addDays, dayKind, weekdayVN, ymdVN } from "@/lib/date-vn";
+import { useI18n } from "@/i18n";
 
 export interface CalendarDateStripProps {
   dates: string[];
@@ -41,6 +42,7 @@ export function CalendarDateStrip({
   lockedOf,
   badgeOf,
 }: CalendarDateStripProps) {
+  const { locale, t } = useI18n();
   const today = ymdVN();
   const tomorrow = addDays(today, 1);
   const activeRef = useRef<HTMLButtonElement | null>(null);
@@ -156,9 +158,9 @@ export function CalendarDateStrip({
             aria-pressed={on}
             aria-current={isToday ? "date" : undefined}
             aria-label={[
-              weekdayVN(d), d.split("-").reverse().join("/"),
-              isTmr && "Mai", hasDot && "Đã chọn món", isLocked && "Đã khóa",
-              badge && `${badge} trong giỏ`,
+              weekdayVN(d, locale), d.split("-").reverse().join("/"),
+              isTmr && t("common.tomorrowShort"), hasDot && t("weekly.shiftSelected"), isLocked && t("weekly.shiftLocked"),
+              badge && `${badge}`,
             ].filter(Boolean).join(", ")}
             onClick={() => onChange(d)}
             style={{
@@ -207,10 +209,10 @@ export function CalendarDateStrip({
                   lineHeight: 1,
                 }}
               >
-                <span>{isTmr ? "Mai" : weekdayVN(d)}</span>
+                <span>{isTmr ? t("common.tomorrowShort") : weekdayVN(d, locale)}</span>
                 {isToday && !isTmr && (
                   <span
-                    aria-label="Hôm nay"
+                    aria-label={t("common.today")}
                     style={{
                       width: 4,
                       height: 4,

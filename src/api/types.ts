@@ -102,6 +102,7 @@ export interface EmployeeProfile {
   card_number: string | null;
   avatar_url?: string | null;
   zalo_phone?: string | null;
+  preferred_language?: "vi" | "en" | "de" | null;
 }
 
 // ---- Lịch sử suất ăn (/api/zma/orders) --------------------------------------
@@ -116,14 +117,51 @@ export interface OrderHistoryItem {
   pickup_time: string | null;
 }
 
+export type OrderingMode =
+  | "opt_out_default"
+  | "opt_in_select"
+  | "group_and_personal";
+
+export interface ZmaCapabilities {
+  orderingMode: OrderingMode;
+  /** Có màn thực đơn tuần cho NV chọn món (Spartronics, ZAVN = true; HAFU = false). */
+  weeklyMenu?: boolean;
+  canteen: boolean;
+  qrPass: boolean;
+  groupOrdering: boolean;
+  /** Bảng tổng hợp đặt món cho quản lý bếp (HAFU). */
+  kitchenSummary?: boolean;
+  /** Các ngôn ngữ đơn vị hỗ trợ (VD ZAVN: ["vi","en","de"]; Spartronics/HAFU: ["vi"]). */
+  supportedLanguages?: ("vi" | "en" | "de")[];
+}
+
+export interface TenantInfo {
+  id: string;
+  name: string;
+  shortName: string;
+  apiBase: string;
+  orderingMode?: OrderingMode;
+  canteen?: boolean;
+  groupOrdering?: boolean;
+}
+
+export interface TenantSessionMatch {
+  tenant: TenantInfo;
+  apiBase: string;
+  token: string;
+  employee: EmployeeProfile;
+}
+
 export interface Bootstrap {
   employee: EmployeeProfile;
   config: {
     tenant: string;
+    tenantName?: string;
     hidePrice: boolean;
     deadlineHours: number;
     /** Số ngày tối đa được đăng ký trước. */
     futureHorizonDays: number;
+    capabilities?: ZmaCapabilities;
   };
   /** Quyền nhân sự quầy/bếp — theo tài khoản web gắn với nhân viên (RBAC). */
   staff: StaffAccess;

@@ -43,11 +43,24 @@ export function mondayOf(ymd: string): string {
   return addDays(ymd, wd === 0 ? -6 : 1 - wd);
 }
 
-const WD_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-const WD_FULL = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+import type { Locale } from "@/i18n/types";
 
-export const weekdayVN = (ymd: string) => WD_SHORT[weekdayIndex(ymd)];
-export const weekdayFullVN = (ymd: string) => WD_FULL[weekdayIndex(ymd)];
+const WD_SHORT_BY_LOCALE: Record<Locale, string[]> = {
+  vi: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"],
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  de: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
+};
+
+const WD_FULL_BY_LOCALE: Record<Locale, string[]> = {
+  vi: ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"],
+  en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  de: ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"],
+};
+
+export const weekdayVN = (ymd: string, locale: Locale = "vi") =>
+  (WD_SHORT_BY_LOCALE[locale] ?? WD_SHORT_BY_LOCALE.vi)[weekdayIndex(ymd)];
+export const weekdayFullVN = (ymd: string, locale: Locale = "vi") =>
+  (WD_FULL_BY_LOCALE[locale] ?? WD_FULL_BY_LOCALE.vi)[weekdayIndex(ymd)];
 export type DayKind = "weekday" | "sat" | "sun";
 export function dayKind(ymd: string): DayKind {
   const i = weekdayIndex(ymd);
@@ -64,18 +77,34 @@ export function weekRangeLabel(days: { date: string }[]): string {
   return `${dayMonth(days[0].date)} – ${dayMonth(days[days.length - 1].date)}`;
 }
 
-/** "Chốt 10:30 trước 2 ngày" / "Chốt 10:30 hôm trước" / "Chốt 10:30 cùng ngày" */
-export function cutoffText(s: { cutoff_time: string; cutoff_days: number }): string {
+/** "Chốt 10:30 trước 2 ngày" / "Cutoff 10:30, 2 days before" / "Frist 10:30, 2 Tage vorher" */
+export function cutoffText(
+  s: { cutoff_time: string; cutoff_days: number },
+  locale: Locale = "vi",
+): string {
+  if (locale === "en") {
+    if (s.cutoff_days <= 0) return `Cutoff ${s.cutoff_time} same day`;
+    if (s.cutoff_days === 1) return `Cutoff ${s.cutoff_time} day before`;
+    return `Cutoff ${s.cutoff_time}, ${s.cutoff_days} days before`;
+  }
+  if (locale === "de") {
+    if (s.cutoff_days <= 0) return `Frist ${s.cutoff_time} am selben Tag`;
+    if (s.cutoff_days === 1) return `Frist ${s.cutoff_time} am Vortag`;
+    return `Frist ${s.cutoff_time}, ${s.cutoff_days} Tage vorher`;
+  }
   if (s.cutoff_days <= 0) return `Chốt ${s.cutoff_time} cùng ngày`;
   if (s.cutoff_days === 1) return `Chốt ${s.cutoff_time} hôm trước`;
   return `Chốt ${s.cutoff_time} trước ${s.cutoff_days} ngày`;
 }
 
 /** Gộp các ca có cùng mốc chốt thành một câu ngắn cho phần đầu trang. */
-export function cutoffSummary(shifts: { name: string; cutoff_time: string; cutoff_days: number }[]): string {
+export function cutoffSummary(
+  shifts: { name: string; cutoff_time: string; cutoff_days: number }[],
+  locale: Locale = "vi",
+): string {
   const groups = new Map<string, string[]>();
   for (const s of shifts) {
-    const k = cutoffText(s);
+    const k = cutoffText(s, locale);
     groups.set(k, [...(groups.get(k) ?? []), s.name]);
   }
   if (groups.size === 1) return [...groups.keys()][0];

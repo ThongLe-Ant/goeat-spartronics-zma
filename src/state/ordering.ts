@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { batchOrder, fetchBootstrap, fetchWeekMenu } from "@/api/ordering";
 import type { Bootstrap, OrderingFoodItem, WeeklyDay, WeeklyMenuData, WeeklyShift } from "@/api/types";
 import { addDays } from "@/lib/date-vn";
+import { tStatic } from "@/i18n";
 
 export const cellKey = (date: string, shiftId: number) => `${date}|${shiftId}`;
 
@@ -104,7 +105,7 @@ export function useWeekMenu() {
         if (epoch !== loadEpoch) return;
         if (!silent) {
           setStatus("error");
-          setError(e?.message ?? "Không tải được thực đơn");
+          setError(e?.message ?? tStatic("common.loadError"));
         }
       }
     },
@@ -170,12 +171,12 @@ export function useWeekMenu() {
           const noPortion = !!res.noPortion?.some((c) => c.meal_date === day.date && c.meal_time_id === shiftId);
           if (noPortion) {
             setData((cur) => cur && patchDay(cur, day.date, (d) => ({ ...d, entitlements: { ...(d.entitlements ?? {}), [shiftId]: "none" } })));
-            toast(NO_PORTION_MSG, { icon: "ℹ️", duration: 5000 });
+            toast(tStatic("weekly.noPortionNotice"), { icon: "ℹ️", duration: 5000 });
           }
           setSavedFlash((f) => ({ ...f, [k]: Date.now() }));
           setTimeout(() => setSavedFlash((f) => (f[k] ? { ...f, [k]: 0 } : f)), 2200);
         } catch (e: any) {
-          toast.error(e?.message ?? "Lưu không thành công");
+          toast.error(e?.message ?? tStatic("weekly.saveError"));
           void load(true);
         } finally {
           setSaving((s) => {
@@ -198,7 +199,7 @@ export function useWeekMenu() {
       if (cur == null || cur !== dish.menu_line_id) {
         const otherOrdersCount = Object.keys(day.orders).filter((sid) => Number(sid) !== shiftId && day.entitlements?.[Number(sid)] !== "none").length;
         if (otherOrdersCount >= 2) {
-          toast.error("Mỗi ngày chỉ được chọn tối đa 2 suất ăn (1 ca chính + 1 tăng ca). Vui lòng bỏ chọn ca khác trước.");
+          toast.error(tStatic("ordering.maxTwoMealsToast"));
           return;
         }
       }

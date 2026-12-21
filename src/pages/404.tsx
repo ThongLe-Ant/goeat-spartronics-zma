@@ -1,9 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import { Btn } from "@/components/ui";
 import { GoEatMark } from "@/components/icons";
+import { useI18n } from "@/i18n";
 
 export default function NotFound() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   return (
     <div
       style={{
@@ -20,10 +22,10 @@ export default function NotFound() {
     >
       <GoEatMark size={64} />
       <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 20 }}>
-        Không tìm thấy trang
+        {t("notFound.title")}
       </div>
-      <div style={{ fontSize: 14, color: "var(--fg-3)" }}>Trang bạn tìm không tồn tại.</div>
-      <Btn onClick={() => navigate("/")}>Về trang chủ</Btn>
+      <div style={{ fontSize: 14, color: "var(--fg-3)" }}>{t("notFound.desc")}</div>
+      <Btn onClick={() => navigate("/")}>{t("notFound.backHome")}</Btn>
     </div>
   );
 }

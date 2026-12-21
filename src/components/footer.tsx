@@ -6,12 +6,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useRouteHandle } from "@/hooks";
+import { useBootstrap } from "@/state/ordering";
+import { useI18n } from "@/i18n";
 import { I } from "./icons";
 
 interface Tab {
   id: string;
   label: string;
-  icon: string;
+  icon: keyof typeof I;
   path: string;
   center?: boolean;
 }
@@ -66,7 +68,9 @@ function getNotchedDockPath(w: number, h = 62, r = 24) {
 export default function Footer() {
   const [handle] = useRouteHandle();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const boot = useBootstrap();
+  const { t } = useI18n();
   const [pressedId, setPressedId] = useState<string | null>(null);
 
   const dockRef = useRef<HTMLDivElement>(null);
@@ -96,15 +100,52 @@ export default function Footer() {
   }, [handle.nav]);
 
   if (!handle.nav) return null;
-  const isActive = (path: string) =>
-    path === "/" ? pathname === path : pathname === path || pathname.startsWith(path + "/");
+  const isActive = (path: string) => {
+    if (path.includes("?")) {
+      const [p, q] = path.split("?");
+      return pathname === p && search === `?${q}`;
+    }
+    if (path === "/group-order" && search.includes("tab=history")) return false;
+    return path === "/" ? pathname === path : pathname === path || pathname.startsWith(path + "/");
+  };
 
   const isQrActive = pathname === "/qr";
 
-  // Cố định 5 tab cho mọi nhân viên: Hôm nay · Thực đơn · [QR] · Căn-tin · Cá nhân.
-  // Người có quyền vận hành/bếp/quầy mở tác vụ qua lối vào riêng theo quyền, không chiếm tab của công nhân.
-  const leftTabs = EMP_TABS.slice(0, 2);
-  const rightTabs = EMP_TABS.slice(3, 5);
+  // Cố định đối xứng 2 tab trái + [QR giữa] + 2 tab phải để giữ trọn hình khối U-Notch.
+  // - Spartronics (canteen=true): tab 4 là "Căn-tin"
+  // - HAFU (groupOrdering=true): tab 4 là "Báo cơm" theo nhóm/xưởng
+  // - ZAVN / NV không có căn-tin & không báo nhóm: tab 4 là "Lịch sử"
+  const caps = boot?.config?.capabilities;
+  const hasWeeklyMenu = caps?.weeklyMenu !== false;
+  const hasCanteen = caps ? caps.canteen : true;
+  const hasGroupOrder = caps ? caps.groupOrdering : false;
+  const hasKitchenSummary = Boolean(caps?.kitchenSummary);
+
+  const secondTab: Tab = hasWeeklyMenu
+    ? { ...EMP_TABS[1], label: t("nav.weekly") }
+    : hasKitchenSummary
+      ? { id: "group-summary", label: "Tổng hợp", icon: "chart", path: "/group-summary" }
+      : hasGroupOrder
+        ? { id: "group-order", label: t("nav.groupOrder"), icon: "utensils", path: "/group-order" }
+        : { id: "orders", label: t("nav.orders"), icon: "receipt", path: "/orders" };
+
+  const fourthTab: Tab = hasCanteen
+    ? { ...EMP_TABS[3], label: t("nav.canteen") }
+    : !hasWeeklyMenu && hasKitchenSummary && hasGroupOrder
+      ? { id: "group-order", label: t("nav.groupOrder"), icon: "utensils", path: "/group-order" }
+      : !hasWeeklyMenu && hasGroupOrder
+        ? { id: "group-history", label: "Lịch sử", icon: "receipt", path: "/group-order?tab=history" }
+        : !hasWeeklyMenu && hasKitchenSummary
+          ? { id: "scan", label: "Quét thẻ", icon: "scan", path: "/admin/scan" }
+          : hasGroupOrder
+            ? { id: "group-order", label: t("nav.groupOrder"), icon: "utensils", path: "/group-order" }
+            : { id: "orders", label: t("nav.orders"), icon: "receipt", path: "/orders" };
+
+  const leftTabs: Tab[] = [
+    { ...EMP_TABS[0], label: t("nav.home") },
+    secondTab,
+  ];
+  const rightTabs: Tab[] = [fourthTab, { ...EMP_TABS[4], label: t("nav.profile") }];
   const dockPath = getNotchedDockPath(dockWidth, 62, 24);
 
   return (

@@ -4,7 +4,7 @@
 // 2. Dải chọn ngày T2 -> T7/CN nằm ngang trực quan, chạm là chuyển ngày tức thì.
 // 3. Toàn bộ thông tin đặt món của 1 ngày nằm trọn vẹn trong trung tâm màn hình, KHÔNG CẦN CUỘN.
 // 4. Có nút chuyển ngày nhanh [← Trước] [Sau →] lướt trọn tuần cực mượt.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { I } from "@/components/icons";
@@ -13,6 +13,7 @@ import { DayCard } from "@/components/ordering/day-card";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import { dayKind, weekRangeLabel, ymdVN } from "@/lib/date-vn";
 import { countPortions, hasOpenCell, useWeekMenu } from "@/state/ordering";
+import { useI18n } from "@/i18n";
 
 type WeekTab = "this" | "next";
 
@@ -20,14 +21,17 @@ export default function WeeklyPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedDate = searchParams.get("date");
   const { data, status, error, reload, clearDays, isCellLocked } = useWeekMenu();
+  const { t } = useI18n();
   const [tab, setTab] = useState<WeekTab>("this");
   const [activeDate, setActiveDate] = useState<string>("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const autoPickedWeekRef = useRef(false);
 
   // Giữ ca được yêu cầu sau khi dọn tham số trên URL.
   const [target, setTarget] = useState<{ date: string; shift: number }>();
   useEffect(() => {
     if (!data || !requestedDate) return;
+    autoPickedWeekRef.current = true;
     const next = data.nextWeek.find((d) => d.date === requestedDate);
     const day = next ?? data.thisWeek.find((d) => d.date === requestedDate);
     if (day) {
@@ -38,6 +42,15 @@ export default function WeeklyPage() {
     }
     setSearchParams({}, { replace: true });
   }, [data, requestedDate, searchParams, setSearchParams]);
+
+  // Nếu cả Tuần này đều đã chốt/quá hạn (VD cuối tuần) mà Tuần sau đang mở đặt → tự động mở sẵn Tuần sau để hiện ngay nút Chọn.
+  useEffect(() => {
+    if (!data || requestedDate || autoPickedWeekRef.current) return;
+    autoPickedWeekRef.current = true;
+    if (!hasOpenCell(data.thisWeek, data.shifts) && hasOpenCell(data.nextWeek, data.shifts)) {
+      setTab("next");
+    }
+  }, [data, requestedDate]);
 
   const rawDays = useMemo(() => (data ? (tab === "this" ? data.thisWeek : data.nextWeek) : []), [data, tab]);
   // Nếu ngày Chủ nhật không có thực đơn và không có đơn thì không cần hiện
@@ -87,7 +100,7 @@ export default function WeeklyPage() {
     }
     setConfirmClear(false);
     clearDays(days);
-    toast("Đã bỏ chọn các ca còn mở trong tuần");
+    toast(t("weekly.clearedWeekToast"));
   };
 
   return (
@@ -97,10 +110,10 @@ export default function WeeklyPage() {
         {/* Hàng 1: Tiêu đề đứng độc lập bên trái, chừa 96px an toàn cho capsule Zalo bên phải */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 30, paddingRight: 96 }}>
           <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "-0.01em", color: "var(--fg-1)", whiteSpace: "nowrap" }}>
-            Đăng ký suất ăn
+            {t("weekly.title")}
           </div>
           <span className="tnum" style={{ fontSize: 11.5, fontWeight: 700, color: "var(--fd-wd-deep)" }}>
-            {pickedDays}/{menuDays} ngày đã chọn
+            {t("weekly.selectedDays", { done: pickedDays, total: menuDays })}
           </span>
         </div>
 
@@ -108,16 +121,16 @@ export default function WeeklyPage() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
           {/* Tab Tuần này / Tuần sau */}
           <div role="tablist" style={{ display: "inline-flex", gap: 2, padding: 2, borderRadius: 999, background: "var(--fd-wd-track)", flexShrink: 0 }}>
-            {(["this", "next"] as WeekTab[]).map((t) => {
-              const on = tab === t;
-              const wk = data ? (t === "this" ? data.thisWeek : data.nextWeek) : [];
+            {(["this", "next"] as WeekTab[]).map((wkTab) => {
+              const on = tab === wkTab;
+              const wk = data ? (wkTab === "this" ? data.thisWeek : data.nextWeek) : [];
               const n = countPortions(wk);
               return (
                 <button
-                  key={t}
+                  key={wkTab}
                   role="tab"
                   aria-selected={on}
-                  onClick={() => { setConfirmClear(false); setTab(t); }}
+                  onClick={() => { setConfirmClear(false); setTab(wkTab); }}
                   style={{
                     padding: "6px 10px", minHeight: 34,
                     borderRadius: 999,
@@ -135,7 +148,7 @@ export default function WeeklyPage() {
                     gap: 4,
                   }}
                 >
-                  {t === "this" ? "Tuần này" : "Tuần sau"}
+                  {wkTab === "this" ? t("common.thisWeek") : t("common.nextWeek")}
                   {n > 0 && (
                     <span style={{ fontSize: 9.5, fontWeight: 800, padding: "0 5px", borderRadius: 999, background: on ? "rgba(255,255,255,0.25)" : "var(--bg-surface)", color: on ? "#fff" : "var(--fd-wd-deep)" }}>
                       {n}
@@ -171,7 +184,7 @@ export default function WeeklyPage() {
                   whiteSpace: "nowrap",
                 }}
               >
-                <I.trash size={11} /> {confirmClear ? "Xác nhận?" : "Xoá tuần"}
+                <I.trash size={11} /> {confirmClear ? t("weekly.confirmQuestion") : t("weekly.clearWeek")}
               </button>
             )}
           </div>
@@ -202,14 +215,14 @@ export default function WeeklyPage() {
         {status === "loading" && !data ? (
           <LoadingBlock />
         ) : status === "error" && !data ? (
-          <ErrorBlock message={error ?? "Không tải được thực đơn"} onRetry={() => reload()} />
+          <ErrorBlock message={error ?? t("common.loadError")} onRetry={() => reload()} />
         ) : !activeDay ? (
-          <div style={{ textAlign: "center", color: "var(--fg-4)", padding: 40 }}>Chưa có thực đơn cho tuần này</div>
+          <div style={{ textAlign: "center", color: "var(--fg-4)", padding: 40 }}>{t("weekly.emptyWeek")}</div>
         ) : (
           <div>
             {tab === "this" && data && !data.allowOrderingThisWeek && (
               <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: "var(--fd-lock)", background: "color-mix(in srgb, var(--fd-lock) 8%, var(--bg-surface))", border: "1px solid color-mix(in srgb, var(--fd-lock) 30%, transparent)", padding: "7px 12px", borderRadius: 12, marginBottom: 8 }}>
-                <I.lock size={12} /> Tuần này đã chốt — chỉ xem, không đổi được.
+                <I.lock size={12} /> {t("weekly.weekLockedBanner")}
               </div>
             )}
             <DayCard

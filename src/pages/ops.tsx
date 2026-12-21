@@ -8,6 +8,7 @@ import { useBootstrap, useWeekMenu } from "@/state/ordering";
 import { useMinuteClock } from "@/hooks";
 import { servingNow } from "@/lib/serving-now";
 import { staffGroupsFor, type StaffGroupKey } from "@/lib/staff-menu";
+import { useI18n } from "@/i18n";
 
 const GROUP_ACCENT: Record<StaffGroupKey, { fg: string; bg: string; bd: string }> = {
   counter: { fg: "var(--go-teal-deep)", bg: "var(--go-teal-soft)", bd: "var(--go-teal-line)" },
@@ -17,26 +18,27 @@ const GROUP_ACCENT: Record<StaffGroupKey, { fg: string; bg: string; bd: string }
 
 export default function OpsPage() {
   const navigate = useNavigate();
+  const { locale, t } = useI18n();
   const boot = useBootstrap();
   const { data: week } = useWeekMenu();
-  const groups = staffGroupsFor(boot?.staff);
+  const groups = staffGroupsFor(boot?.staff, t);
   const now = useMinuteClock();
-  const serving = servingNow(week?.shifts, now);
+  const serving = servingNow(week?.shifts, now, locale, t);
 
   if (!boot) {
-    return <div style={{ padding: 40, textAlign: "center", color: "var(--fg-3)", fontSize: 14 }}>Đang tải…</div>;
+    return <div style={{ padding: 40, textAlign: "center", color: "var(--fg-3)", fontSize: 14 }}>{t("common.loading")}</div>;
   }
 
   if (groups.length === 0) {
     return (
       <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 32, textAlign: "center", background: "var(--bg-page)" }}>
         <span style={{ color: "var(--fg-4)" }}><I.lock size={36} /></span>
-        <div style={{ fontWeight: 700, fontSize: 16, marginTop: 12 }}>Tài khoản chưa có quyền nghiệp vụ</div>
+        <div style={{ fontWeight: 700, fontSize: 16, marginTop: 12 }}>{t("ops.noAccessTitle")}</div>
         <div style={{ fontSize: 13.5, color: "var(--fg-3)", marginTop: 6, lineHeight: 1.5 }}>
-          Khu vực này dành cho nhân viên Quầy phát cơm, Bếp và Nhân sự được cấp quyền.
+          {t("ops.noAccessDesc")}
         </div>
         <Btn variant="soft" style={{ marginTop: 16 }} onClick={() => navigate("/")}>
-          Về trang Hôm nay
+          {t("ops.backHome")}
         </Btn>
       </div>
     );
@@ -49,7 +51,7 @@ export default function OpsPage() {
           <button
             type="button"
             onClick={() => navigate("/")}
-            aria-label="Quay lại"
+            aria-label={t("nav.back")}
             style={{
               width: 40,
               height: 40,
@@ -68,7 +70,7 @@ export default function OpsPage() {
           </button>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 19, letterSpacing: "-0.01em", color: "#fff" }}>
-              Nghiệp vụ nhà máy
+              {t("profile.opsEntry")}
             </div>
             <div style={{ fontSize: 12.5, fontWeight: 500, color: "var(--ge-on-header)", marginTop: 2, lineHeight: 1.4, overflowWrap: "anywhere" }}>
               {boot.employee.full_name} · {groups.map((g) => g.label).join(" · ")}
@@ -195,7 +197,7 @@ export default function OpsPage() {
                             <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 14.5, color: "var(--fg-1)" }}>{m.title}</span>
                             {m.readOnly && (
                               <span style={{ fontSize: 10.5, fontWeight: 700, padding: "1px 6px", borderRadius: 999, background: "var(--bg-soft)", color: "var(--fg-3)", border: "1px solid var(--border-subtle)" }}>
-                                Chỉ xem
+                                {t("ops.readOnly")}
                               </span>
                             )}
                           </span>

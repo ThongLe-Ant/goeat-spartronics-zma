@@ -1,5 +1,4 @@
-// GoEat ZMA — quầy phát suất ăn: quét QR thẻ NV bằng camera Zalo hoặc nhập mã
-// tay ➝ POST /api/zma/staff/scan. Cùng luật/mã kết quả với màn quầy web spartronics.
+// GoEat ZMA — quầy phát suất ăn: quét QR thẻ NV bằng camera Zalo hoặc nhập mã tay.
 import { BeComMascot } from "@/components/be-com-mascot";
 import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -11,36 +10,55 @@ import StaffGuard from "@/components/staff-guard";
 import { LatestResult, ResultLog, type ResultView } from "@/components/admin/dispense-result";
 import { scanCard } from "@/api/staff";
 import { useBootstrap } from "@/state/ordering";
+import { localizeShiftName, useI18n, type Locale, type MessageKey } from "@/i18n";
 import type { ScanDeniedResult, ScanOutcome } from "@/api/types";
 
-const DENIED_TITLE: Record<ScanDeniedResult, string> = {
-  already_picked: "Đã nhận rồi",
-  no_order: "Không có suất",
-  out_of_window: "Ngoài giờ phát",
-  unknown_user: "Không tìm thấy NV",
-  inactive: "NV ngừng hoạt động",
-  wrong_category: "Sai quầy",
-  extra_quota_exhausted: "Hết suất phát sinh",
+const DENIED_KEY: Record<ScanDeniedResult, MessageKey> = {
+  already_picked: "scan.deniedAlreadyPicked",
+  no_order: "scan.deniedNoOrder",
+  out_of_window: "scan.deniedOutOfWindow",
+  unknown_user: "scan.deniedUnknownUser",
+  inactive: "scan.deniedInactive",
+  wrong_category: "scan.deniedWrongCategory",
+  extra_quota_exhausted: "scan.deniedExtraExhausted",
 };
 
 type Entry = { id: number; value: string; at: string; outcome: ScanOutcome };
 
-/** Đổi một lượt quét thành dạng để hiện, xem `dispense-result.tsx`. */
-function viewOf(e: Entry): ResultView & { id: number } {
+function viewOf(
+  e: Entry,
+  locale: Locale,
+  t: (k: MessageKey) => string,
+): ResultView & { id: number } {
   const o = e.outcome;
   const d = o.kind === "served" ? o.data : o.details;
-  const base = { id: e.id, at: e.at, name: d?.employee_name, code: d?.employee_code ?? e.value, dept: d?.department, shift: d?.meal_time_name, dish: d?.food_name };
+  const base = {
+    id: e.id,
+    at: e.at,
+    name: d?.employee_name,
+    code: d?.employee_code ?? e.value,
+    dept: d?.department,
+    shift: d?.meal_time_name ? localizeShiftName(d.meal_time_name, locale) : null,
+    dish: d?.food_name,
+  };
   if (o.kind === "served") {
     if (o.duplicate) {
-      return { ...base, tone: "warn", title: "QUẸT ĐÚP — KHÔNG PHÁT LẠI", detail: "Thẻ này vừa được phát suất trước đó." };
+      return { ...base, tone: "warn", title: t("scan.duplicateTitle"), detail: t("scan.duplicateDetail") };
     }
-    return { ...base, tone: "ok", title: o.data.is_extra ? "Đã phát suất phát sinh" : "Đã phát suất" };
+    return { ...base, tone: "ok", title: o.data.is_extra ? t("scan.servedExtra") : t("scan.servedOk") };
   }
-  return { ...base, wrongCounter: o.result === "wrong_category", tone: o.result === "already_picked" ? "warn" : "bad", title: DENIED_TITLE[o.result], detail: o.message };
+  return {
+    ...base,
+    wrongCounter: o.result === "wrong_category",
+    tone: o.result === "already_picked" ? "warn" : "bad",
+    title: t(DENIED_KEY[o.result]),
+    detail: o.message,
+  };
 }
 
 function ScanScreen() {
   const navigate = useNavigate();
+  const { locale, t } = useI18n();
   const boot = useBootstrap();
   const [manual, setManual] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,21 +79,21 @@ function ScanScreen() {
         setManual("");
         if (outcome.kind === "served") {
           if (outcome.duplicate) {
-            toast("Quẹt đúp — KHÔNG phát lại", { icon: "⚠️" });
+            toast(t("scan.duplicateTitle"), { icon: "⚠️" });
           } else {
             setServedCount((n) => n + 1);
-            toast.success(outcome.data.employee_name ?? "Đã phát");
+            toast.success(outcome.data.employee_name ?? t("scan.servedOk"));
           }
         } else {
-          toast.error(DENIED_TITLE[outcome.result]);
+          toast.error(t(DENIED_KEY[outcome.result]));
         }
       } catch (e) {
-        toast.error((e as Error)?.message ?? "Không gửi được lượt quét");
+        toast.error((e as Error)?.message ?? t("scan.sendError"));
       } finally {
         setBusy(false);
       }
     },
-    [busy],
+    [busy, t],
   );
 
   const openCamera = useCallback(async () => {
@@ -83,28 +101,28 @@ function ScanScreen() {
       const { content } = await scanQRCode();
       if (content) await submit(content);
     } catch {
-      toast("Không mở được camera — nhập mã tay bên dưới");
+      toast(t("scan.cameraFallback"));
     }
-  }, [submit]);
+  }, [submit, t]);
 
   const [latest, ...rest] = entries;
   const quickActions = [
-    boot?.staff?.canManual ? { path: "/admin/manual", label: "Phát ngoại lệ", icon: I.swap } : null,
-    boot?.staff?.canTempCard ? { path: "/admin/temp-card", label: "Cấp thẻ tạm", icon: I.ticket } : null,
-    boot?.staff?.canReport ? { path: "/admin/report", label: "Báo cáo", icon: I.chart } : null,
+    boot?.staff?.canManual ? { path: "/admin/manual", label: t("ops.itemManual"), icon: I.swap } : null,
+    boot?.staff?.canTempCard ? { path: "/admin/temp-card", label: t("ops.itemTempCard"), icon: I.ticket } : null,
+    boot?.staff?.canReport ? { path: "/admin/report", label: t("scan.quickReport"), icon: I.chart } : null,
   ].filter(Boolean) as { path: string; label: string; icon: typeof I.swap }[];
 
   return (
     <div style={{ height: "100%", background: "var(--bg-page)", display: "flex", flexDirection: "column" }}>
       <ScreenHeader
-        title="Quét thẻ phát suất"
-        subtitle={servedCount ? `Phiên này đã phát ${servedCount} suất` : "Quét thẻ nhân viên hoặc mã QR trong app"}
+        title={t("scan.title")}
+        subtitle={servedCount ? t("scan.servedCount", { count: servedCount }) : t("scan.subtitle")}
         onBack={() => navigate("/ops")}
         right={
           boot?.staff?.canReport ? (
             <button
               onClick={() => navigate("/admin/report")}
-              title="Báo cáo phát món"
+              title={t("ops.itemReport")}
               style={{ width: 38, height: 38, borderRadius: 11, border: "1px solid var(--border-subtle)", background: "var(--bg-surface)", color: "var(--fg-1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
             >
               <I.chart size={19} />
@@ -156,8 +174,8 @@ function ScanScreen() {
           <span style={{ width: 62, height: 62, borderRadius: 18, border: "3px solid rgba(255,255,255,0.85)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <I.scan size={32} />
           </span>
-          <span style={{ fontWeight: 700, fontSize: 15 }}>{busy ? "Đang xử lý…" : "Bấm để quét mã QR"}</span>
-          <span style={{ fontSize: 12, color: "#fff" }}>Mã QR trên thẻ nhận cơm của nhân viên</span>
+          <span style={{ fontWeight: 700, fontSize: 15 }}>{busy ? t("scan.processing") : t("scan.tapToScan")}</span>
+          <span style={{ fontSize: 12, color: "#fff" }}>{t("scan.qrSub")}</span>
         </button>
 
         <div style={{ marginTop: 12 }}>
@@ -165,11 +183,11 @@ function ScanScreen() {
             disabled={busy}
             value={manual}
             onChange={setManual}
-            placeholder="Số thẻ hoặc mã NV"
+            placeholder={t("scan.inputPlaceholder")}
             icon={<I.ticket size={17} />}
             right={
               <Btn size="sm" disabled={busy || !manual.trim()} onClick={() => submit(manual)} icon={<I.check size={15} />}>
-                Phát
+                {t("scan.dispenseBtn")}
               </Btn>
             }
           />
@@ -177,20 +195,20 @@ function ScanScreen() {
 
         {latest && (
           <div key={latest.id} role="status" className="ge-reveal" style={{ marginTop: 16 }}>
-            <LatestResult v={viewOf(latest)} />
+            <LatestResult v={viewOf(latest, locale, t)} />
           </div>
         )}
 
         {rest.length > 0 && (
           <>
-            <div style={{ fontWeight: 700, fontSize: 14.5, fontFamily: "var(--font-display)", margin: "20px 2px 4px", color: "var(--fg-1)" }}>Lượt quét trước</div>
-            <ResultLog items={rest.map(viewOf)} />
+            <div style={{ fontWeight: 700, fontSize: 14.5, fontFamily: "var(--font-display)", margin: "20px 2px 4px", color: "var(--fg-1)" }}>{t("scan.previousScans")}</div>
+            <ResultLog items={rest.map((e) => viewOf(e, locale, t))} />
           </>
         )}
         {entries.length === 0 && (
           <div style={{ textAlign: "center", color: "var(--fg-3)", padding: "28px 16px", fontSize: 13.5, lineHeight: 1.5 }}>
             <BeComMascot state="idle" size={100} />
-            <p style={{ margin: "8px auto 0", maxWidth: 265 }}>Quét thẻ để xem tên nhân viên, món đã đăng ký và kết quả phát suất.</p>
+            <p style={{ margin: "8px auto 0", maxWidth: 265 }}>{t("scan.emptyHint")}</p>
           </div>
         )}
       </div>

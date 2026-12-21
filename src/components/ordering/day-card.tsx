@@ -8,7 +8,8 @@ import { useEffect, useMemo, useState } from "react";
 import { I } from "@/components/icons";
 import type { WeeklyDay, WeeklyShift } from "@/api/types";
 import { cutoffText, dayKind, weekdayFullVN, ymdVN } from "@/lib/date-vn";
-import { autoDishOf, cellKey, useWeekMenu } from "@/state/ordering";
+import { autoDishOf, cellKey, useBootstrap, useWeekMenu } from "@/state/ordering";
+import { localizeShiftName, useI18n } from "@/i18n";
 import { sortDishes } from "./dish-icon";
 import { DishSlot } from "./dish-slot";
 import { ShiftChips } from "./shift-chips";
@@ -35,6 +36,7 @@ export function DayCard({
   nextLabel?: string;
 }) {
   const { toggleDish, clearCell, isCellLocked, saving, savedFlash } = useWeekMenu();
+  const { locale, t } = useI18n();
   const openShifts = useMemo(() => shifts.filter((s) => (day.menus[s.id]?.length ?? 0) > 0), [shifts, day.menus]);
 
   // Ca mở sẵn: ca truyền vào ➝ ca đã có suất ➝ ca còn mở ➝ ca đầu.
@@ -65,7 +67,9 @@ export function DayCard({
   const locked = shift ? isCellLocked(day, active) : true;
   const allLocked = openShifts.length > 0 && openShifts.every((s) => isCellLocked(day, s.id));
   const stillOpen = openShifts.filter((s) => !isCellLocked(day, s.id));
-  const autoDish = autoDishOf(day.menus[active]);
+  const boot = useBootstrap();
+  const isOptIn = (boot?.config?.capabilities?.orderingMode ?? "opt_out_default") !== "opt_out_default";
+  const autoDish = isOptIn ? null : autoDishOf(day.menus[active]);
   const entitlement = day.entitlements?.[active];
   const k = cellKey(day.date, active);
   const cellSaving = !!saving[k];
@@ -111,7 +115,7 @@ export function DayCard({
         </span>
         <h3 style={{ margin: 0, minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: 1 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 14.5, fontWeight: 700, letterSpacing: "-0.01em", fontFamily: "var(--font-display)", color: "var(--fg-1)", whiteSpace: "nowrap" }}>
-            {weekdayFullVN(day.date)}
+            {weekdayFullVN(day.date, locale)}
             {KindIcon && <KindIcon size={14} sw={2.1} style={{ color: DAY_INK[kind] }} />}
           </span>
           <span className="tnum" style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 11, fontWeight: 600, color: "var(--fg-3)", minWidth: 0, whiteSpace: "nowrap" }}>
@@ -126,13 +130,13 @@ export function DayCard({
         <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 4, flex: "0 0 auto" }}>
           {day.isToday && (
             <span style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: "var(--fd-accent-solid)", color: "var(--fd-accent-on-solid)", boxShadow: "0 4px 10px -4px color-mix(in srgb, var(--fd-accent-solid) 70%, transparent)" }}>
-              Hôm nay
+              {t("common.today")}
             </span>
           )}
           {pickedCount > 0 && (
             <span
               className="tnum"
-              title={`Đã đặt ${pickedCount}/2 suất`}
+              title={isOptIn ? `${pickedCount}/${openShifts.length}` : t("weekly.pickedRatio", { count: pickedCount })}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -141,16 +145,16 @@ export function DayCard({
                 fontWeight: 700,
                 padding: "3px 8px 3px 6px",
                 borderRadius: 999,
-                background: pickedCount >= 2 ? "var(--gold-100)" : "var(--fd-wd-solid)",
-                color: pickedCount >= 2 ? "var(--gold-deep)" : "var(--fd-wd-on-solid)",
+                background: !isOptIn && pickedCount >= 2 ? "var(--gold-100)" : "var(--fd-wd-solid)",
+                color: !isOptIn && pickedCount >= 2 ? "var(--gold-deep)" : "var(--fd-wd-on-solid)",
               }}
             >
               <I.check size={11} sw={3} />
-              {pickedCount}/2 suất
+              {isOptIn ? `${pickedCount}/${openShifts.length}` : t("weekly.pickedRatio", { count: pickedCount })}
             </span>
           )}
           {allLocked && (
-            <span title="Đã quá hạn đăng ký" style={{ display: "flex", alignItems: "center", color: "var(--fd-lock)" }}>
+            <span title={t("weekly.shiftLocked")} style={{ display: "flex", alignItems: "center", color: "var(--fd-lock)" }}>
               <I.lock size={12} />
             </span>
           )}
@@ -160,10 +164,10 @@ export function DayCard({
       {openShifts.length === 0 || !shift ? (
         <EmptyBody sunday={kind === "sun"} />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 7, minWidth: 0, maxWidth: "100%" }}>
           <ShiftChips shifts={openShifts} day={day} active={active} onChange={setActive} />
 
-          {picked == null && pickedCount >= 2 && !locked && (
+          {!isOptIn && picked == null && pickedCount >= 2 && !locked && (
             <div
               style={{
                 display: "flex",
@@ -180,7 +184,7 @@ export function DayCard({
               }}
             >
               <I.info size={13} style={{ flexShrink: 0 }} />
-              <span>Đã chọn đủ 2/2 suất cho ngày này. Bỏ chọn ca khác nếu muốn đổi sang ca này.</span>
+              <span>{t("weekly.maxTwoMeals")}</span>
             </div>
           )}
 
@@ -190,8 +194,9 @@ export function DayCard({
                 <I.lock size={12} />
               </span>
               <span>
-                {shift.name} đã hết hạn đổi món{cutoffText(shift) ? ` — ${cutoffText(shift).toLowerCase()}` : ""}.
-                {stillOpen.length > 0 ? ` Còn ${stillOpen.map((s) => s.name).join(", ")} đổi được.` : ""}
+                {t("weekly.shiftCutoffExpired", { shift: localizeShiftName(shift.name, locale) })}
+                {cutoffText(shift, locale) ? ` — ${cutoffText(shift, locale).toLowerCase()}` : ""}.
+                {stillOpen.length > 0 ? ` ${t("weekly.stillOpenShifts", { shifts: stillOpen.map((s) => localizeShiftName(s.name, locale)).join(", ") })}` : ""}
               </span>
             </p>
           )}
@@ -216,13 +221,13 @@ export function DayCard({
             <span style={{ flex: 1, minWidth: 0, fontSize: 11, fontWeight: 600, color: "var(--fg-3)", display: "flex", alignItems: "center", gap: 4 }}>
               {justSaved ? (
                 <span key="saved" className="ge-savednote" style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 700, color: "var(--fd-wd-ink)" }}>
-                  <BeComMascot state="success" size={32} className="-my-1" /> Đã lưu lựa chọn
+                  <BeComMascot state="success" size={32} className="-my-1" /> {t("common.saved")}
                 </span>
-              ) : !locked && cutoffText(shift) ? (
+              ) : !locked && cutoffText(shift, locale) ? (
                 <>
                   <I.clock size={11} sw={2.2} style={{ flex: "0 0 auto" }} />
-                  {cutoffText(shift)}
-                  {picked == null && !autoDish && " · không chọn = không có suất"}
+                  {cutoffText(shift, locale)}
+                  {picked == null && !autoDish && ` · ${t("weekly.noSelectNoMeal")}`}
                 </>
               ) : null}
             </span>
@@ -232,7 +237,7 @@ export function DayCard({
                 onClick={() => clearCell(day, active)}
                 style={{ fontSize: 11.5, fontWeight: 700, color: "var(--fd-lock)", background: "transparent", border: "none", padding: "4px 2px", cursor: "pointer", whiteSpace: "nowrap", font: "inherit" }}
               >
-                Bỏ chọn ca này
+                {t("weekly.clearShift")}
               </button>
             )}
           </div>
@@ -244,6 +249,7 @@ export function DayCard({
 
 /** Ô rỗng giữa thẻ — Chủ nhật nghỉ bếp (ấm), hoặc bếp chưa lên thực đơn. */
 function EmptyBody({ sunday }: { sunday: boolean }) {
+  const { t } = useI18n();
   const ink = sunday ? "var(--fd-sun-deep)" : "var(--fd-wd-deep)";
   const fill = sunday ? "var(--fd-sun-solid)" : "var(--fd-wd-solid)";
   return (
@@ -252,8 +258,8 @@ function EmptyBody({ sunday }: { sunday: boolean }) {
         {sunday ? <I.heart size={24} sw={1.8} /> : <I.utensilsX size={24} sw={1.7} />}
       </span>
       <span style={{ minWidth: 0 }}>
-        <p style={{ margin: 0, fontSize: 15, fontWeight: 700, fontFamily: "var(--font-display)", color: ink }}>{sunday ? "Bếp nghỉ Chủ nhật" : "Chưa có thực đơn"}</p>
-        <p style={{ margin: 0, fontSize: 12.5, color: "var(--fg-3)", marginTop: 2 }}>{sunday ? "Tự nấu nướng hoặc ra ngoài ăn nhé!" : "Bếp chưa lên món cho ngày này."}</p>
+        <p style={{ margin: 0, fontSize: 15, fontWeight: 700, fontFamily: "var(--font-display)", color: ink }}>{sunday ? t("weekly.sundayClosed") : t("weekly.noMenuTitle")}</p>
+        <p style={{ margin: 0, fontSize: 12.5, color: "var(--fg-3)", marginTop: 2 }}>{sunday ? t("weekly.sundayClosedDesc") : t("weekly.noMenuDesc")}</p>
       </span>
     </div>
   );

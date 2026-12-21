@@ -4,6 +4,7 @@
 // Không dùng ảnh: bếp không chụp ảnh món.
 import { I } from "@/components/icons";
 import type { OrderingFoodItem } from "@/api/types";
+import { tStatic } from "@/i18n";
 
 export type DishToneKey = "man" | "nuoc" | "chay" | "sub" | "khac";
 
@@ -56,8 +57,8 @@ export function sortDishes(dishes: OrderingFoodItem[]): OrderingFoodItem[] {
 
 /** Nhãn loại suất — một chữ, đứng dưới tên món. */
 export function kindLabel(dish: OrderingFoodItem): string | null {
-  if (dish.kind === "substitute") return "Món thay thế";
-  if (dish.isVegetarian) return "Chay";
+  if (dish.kind === "substitute") return tStatic("weekly.dishBadgeSub");
+  if (dish.isVegetarian) return tStatic("weekly.dishBadgeVeg");
   return null;
 }
 

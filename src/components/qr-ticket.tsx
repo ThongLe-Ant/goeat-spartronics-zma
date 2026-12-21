@@ -7,6 +7,7 @@ import { I } from "./icons";
 import { QRCode } from "./qr-code";
 import type { PickupCardData, PickupMeal } from "@/api/types";
 import { dayMonth, formatPickupTime, hmVN, weekdayFullVN } from "@/lib/date-vn";
+import { localizeShiftName, useI18n, type MessageKey } from "@/i18n";
 
 type MealState = "done" | "open" | "soon" | "closed" | "no_portion";
 function mealState(m: PickupMeal, now: string, nowMs?: number): MealState {
@@ -26,19 +27,26 @@ function mealState(m: PickupMeal, now: string, nowMs?: number): MealState {
   return "open";
 }
 
-const STATE_LOOK: Record<MealState, { bg: string; fg: string; text: (m: PickupMeal) => string }> = {
+const STATE_LOOK: Record<
+  MealState,
+  {
+    bg: string;
+    fg: string;
+    text: (m: PickupMeal, t: (k: MessageKey, p?: Record<string, string | number>) => string) => string;
+  }
+> = {
   done: {
     bg: "var(--success-50)",
     fg: "var(--success-700)",
-    text: (m) => {
-      const t = formatPickupTime(m.pickup_time);
-      return `Đã nhận${t ? " " + t : ""}`;
+    text: (m, t) => {
+      const tm = formatPickupTime(m.pickup_time);
+      return tm ? `${t("qr.statusPicked")} ${tm}` : t("qr.statusPicked");
     },
   },
-  open: { bg: "var(--fd-wd-track)", fg: "var(--fd-wd-deep)", text: () => "Đang phát" },
-  soon: { bg: "var(--ge-cream)", fg: "var(--gold-deep)", text: (m) => `Mở từ ${m.open_from}` },
-  closed: { bg: "color-mix(in srgb, var(--fd-lock) 8%, var(--bg-surface))", fg: "var(--fd-lock)", text: () => "Hết giờ phát" },
-  no_portion: { bg: "var(--bg-muted)", fg: "var(--fg-3)", text: () => "Chưa có suất" },
+  open: { bg: "var(--fd-wd-track)", fg: "var(--fd-wd-deep)", text: (_m, t) => t("qr.statusServing") },
+  soon: { bg: "var(--ge-cream)", fg: "var(--gold-deep)", text: (m, t) => t("qr.statusUpcoming", { time: m.open_from }) },
+  closed: { bg: "color-mix(in srgb, var(--fd-lock) 8%, var(--bg-surface))", fg: "var(--fd-lock)", text: (_m, t) => t("qr.statusClosed") },
+  no_portion: { bg: "var(--bg-muted)", fg: "var(--fg-3)", text: (_m, t) => t("qr.noPortion") },
 };
 
 /** Chọn 1 ca trọng tâm cần hiển thị ngay: Đang phát → Sắp mở gần nhất → Đã nhận gần nhất → Hết giờ gần nhất. */
@@ -59,6 +67,7 @@ function pickPrimaryMeal(meals: PickupMeal[], now: string, nowMs: number): Picku
 }
 
 function MealRow({ meal, now, nowMs, highlight = false }: { meal: PickupMeal; now: string; nowMs: number; highlight?: boolean }) {
+  const { locale, t } = useI18n();
   const st = mealState(meal, now, nowMs);
   const look = STATE_LOOK[st];
   return (
@@ -78,20 +87,21 @@ function MealRow({ meal, now, nowMs, highlight = false }: { meal: PickupMeal; no
           {st === "done" ? <I.checkCircle size={15} /> : <I.clock size={15} />}
         </span>
         <div className="tnum" style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, color: "var(--fg-1)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {meal.meal_time_name} <span style={{ fontWeight: 500, fontSize: 12, color: "var(--fg-3)" }}>· {meal.serve_window}</span>
+          {localizeShiftName(meal.meal_time_name, locale)} <span style={{ fontWeight: 500, fontSize: 12, color: "var(--fg-3)" }}>· {meal.serve_window}</span>
         </div>
-        <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: look.fg, whiteSpace: "nowrap" }}>{look.text(meal)}</span>
+        <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: look.fg, whiteSpace: "nowrap" }}>{look.text(meal, t)}</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, paddingLeft: 21 }}>
         <span style={{ minWidth: 0, flex: 1, fontSize: 12.5, lineHeight: 1.38, color: "var(--fg-2)", overflowWrap: "anywhere" }}>{meal.food_name ?? "—"}</span>
-        {meal.entitlement === "ot" && <span style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 700, color: "var(--gold-deep)", background: "var(--gold-50)", padding: "1px 6px", borderRadius: 999 }}>Tăng ca</span>}
-        {meal.entitlement === "none" && <span style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 700, color: "var(--fg-3)", background: "var(--bg-muted)", padding: "1px 6px", borderRadius: 999 }}>Ngoài ca</span>}
+        {meal.entitlement === "ot" && <span style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 700, color: "var(--gold-deep)", background: "var(--gold-50)", padding: "1px 6px", borderRadius: 999 }}>{t("home.entitlementOt")}</span>}
+        {meal.entitlement === "none" && <span style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 700, color: "var(--fg-3)", background: "var(--bg-muted)", padding: "1px 6px", borderRadius: 999 }}>{t("qr.outsideShift")}</span>}
       </div>
     </div>
   );
 }
 
 export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: PickupCardData; onGoWeekly?: () => void; onDark?: boolean }) {
+  const { locale, t } = useI18n();
   const clock = useMinuteClock();
   const now = hmVN(clock);
   const nowMs = clock.getTime();
@@ -106,10 +116,10 @@ export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: Pic
   const primaryState = primaryMeal ? mealState(primaryMeal, now, nowMs) : null;
   const sectionLabel =
     primaryState === "open"
-      ? "Ca hiện tại"
+      ? t("qr.currentShift")
       : primaryState === "soon"
-        ? "Ca sắp tới"
-        : "Suất ăn gần nhất";
+        ? t("qr.nextShift")
+        : t("qr.latestMeal");
 
   const hasSeparateCardCode =
     Boolean(card.scan_value?.trim()) &&
@@ -117,10 +127,8 @@ export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: Pic
 
   return (
     <>
-      <div style={{ color: onDark ? "rgba(255,255,255,0.92)" : "var(--fg-3)", fontSize: 13, fontWeight: 500, textAlign: "center", marginBottom: 12, lineHeight: 1.45 }}>
-        Đưa mã này cho quầy phát cơm
-        <br />
-        hoặc quẹt thẻ nhân viên như thường lệ
+      <div style={{ color: onDark ? "rgba(255,255,255,0.92)" : "var(--fg-3)", fontSize: 13, fontWeight: 500, textAlign: "center", marginBottom: 12, lineHeight: 1.45, maxWidth: 320 }}>
+        {t("qr.hint")}
       </div>
 
       <div style={{ width: "100%", maxWidth: 360, background: "#fff", borderRadius: 24, border: onDark ? "none" : "1px solid var(--ge-sage-line)", boxShadow: onDark ? "var(--ge-shadow-ticket)" : "var(--ge-shadow-lift)" }}>
@@ -145,7 +153,7 @@ export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: Pic
           <div className="tnum" style={{ fontSize: 13, fontWeight: 600, color: "var(--fg-3)", marginTop: 3, textAlign: "center" }}>
             {emp.employee_code}
             {emp.department ? ` · ${emp.department}` : ""}
-            {hasSeparateCardCode ? ` · Thẻ ${card.scan_value}` : ""}
+            {hasSeparateCardCode ? ` · ${t("qr.cardShort", { code: card.scan_value })}` : ""}
           </div>
         </div>
 
@@ -157,17 +165,17 @@ export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: Pic
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: "var(--fg-2)" }}>{sectionLabel}</span>
             <span className="tnum" style={{ fontSize: 11.5, fontWeight: 500, color: "var(--fg-3)" }}>
-              {weekdayFullVN(card.date)}, {dayMonth(card.date)}
+              {weekdayFullVN(card.date, locale)}, {dayMonth(card.date)}
             </span>
           </div>
 
           {!primaryMeal ? (
             <div style={{ textAlign: "center", padding: "10px 0 4px", color: "var(--fg-3)", fontSize: 13.5 }}>
-              Hôm nay bạn chưa có suất ăn.
+              {t("qr.noMeals")}
               {onGoWeekly && (
                 <div>
                   <button onClick={onGoWeekly} style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: "var(--fd-wd-on-solid)", background: "var(--fd-wd-solid)", border: "none", padding: "8px 14px", borderRadius: 999, cursor: "pointer", font: "inherit", boxShadow: "0 4px 12px -4px color-mix(in srgb, var(--fd-wd-solid) 80%, transparent)" }}>
-                    Đăng ký cho ngày tới
+                    {t("qr.bookUpcoming")}
                   </button>
                 </div>
               )}
@@ -200,7 +208,7 @@ export function PickupCardBody({ card, onGoWeekly, onDark = false }: { card: Pic
                       font: "inherit",
                     }}
                   >
-                    <span>{expanded ? "Thu gọn các ca khác" : `Xem thêm ${otherMeals.length} ca khác`}</span>
+                    <span>{expanded ? t("qr.hideOtherShifts") : t("qr.otherShifts", { count: otherMeals.length })}</span>
                     <I.chevDown
                       size={14}
                       style={{

@@ -16,6 +16,7 @@ import type {
 } from "../types";
 import { addDays, dayKind, hmToMin, mondayOf, weekdayIndex, ymdVN } from "@/lib/date-vn";
 import { isLockedAt, lockClock, lockLeadDays } from "@/lib/ordering-lock";
+import { getDevPreviewTenant } from "../config";
 
 export const DEADLINE_HOURS = 48;
 const PICKUP_MINUTES = 15;
@@ -39,14 +40,40 @@ export const MEAL_TIMES = [
   { id: 3, name: "Ca 3", start_time: "23:00", end_time: "23:45", lock_minutes_before_start: 0 },
 ];
 
+/** 5 giờ ăn thực tế từ DB ZAVN (zavngoeat) — dùng khi preview=?preview=zavn. */
+const ZAVN_MEAL_TIMES = [
+  { id: 5, name: "Ca V822", start_time: "01:45", end_time: "02:30", lock_minutes_before_start: 30 },
+  { id: 1, name: "Ca V806", start_time: "10:00", end_time: "12:30", lock_minutes_before_start: 30 },
+  { id: 2, name: "Ca V808 khối sản xuất", start_time: "11:30", end_time: "12:15", lock_minutes_before_start: 30 },
+  { id: 4, name: "Ca V808 khối văn phòng", start_time: "11:45", end_time: "12:30", lock_minutes_before_start: 30 },
+  { id: 3, name: "Ca V814 + Tăng ca", start_time: "16:00", end_time: "18:30", lock_minutes_before_start: 30 },
+];
+
+function activeMealTimes() {
+  return getDevPreviewTenant() === "zavn" ? ZAVN_MEAL_TIMES : MEAL_TIMES;
+}
+
 /** Ca nào NV này có tên trong danh sách nhà máy: Ca 1 = ca chính, Ca 2 = tăng ca. */
-const ROSTER: Record<number, Entitlement> = { 1: "main", 2: "ot", 3: "none" };
+const ROSTER: Record<number, Entitlement> = { 1: "main", 2: "ot", 3: "none", 4: "main", 5: "main" };
 
 export const SHIFTS: WeeklyShift[] = MEAL_TIMES.map((mt) => {
   const cutoff_time = lockClock(DEADLINE_HOURS, mt);
   const cutoff_days = lockLeadDays(DEADLINE_HOURS, mt);
   return { id: mt.id, name: mt.name, start_time: mt.start_time, end_time: mt.end_time, cutoff_time, cutoff_days, cutoff_label: `${DEADLINE_HOURS} tiếng trước giờ ăn` };
 });
+
+function activeShifts(): WeeklyShift[] {
+  if (getDevPreviewTenant() !== "zavn") return SHIFTS;
+  return ZAVN_MEAL_TIMES.map((mt) => ({
+    id: mt.id,
+    name: mt.name,
+    start_time: mt.start_time,
+    end_time: mt.end_time,
+    cutoff_time: mt.start_time,
+    cutoff_days: 0,
+    cutoff_label: `Chốt trước ${mt.lock_minutes_before_start} phút`,
+  }));
+}
 
 // Thực đơn xoay theo thứ. Mỗi ngày: 2 combo mặn + 1 món thay thế + 1 chay.
 // Tên món viết "Món chính + món phụ" như bếp spartronics nhập trên web.
@@ -66,12 +93,57 @@ const lineId = (wd: number, shiftId: number, col: number) => 1000 + wd * 100 + s
 export function dishesFor(date: string, shiftId: number): OrderingFoodItem[] {
   const wd = weekdayIndex(date);
   const m = MENU_BY_WD[wd];
-  const base = { description: null, meal_time_id: shiftId, side_dishes: m.canh, image_url: null, date };
+  const isZavnPreview = getDevPreviewTenant() === "zavn";
+  const base = {
+    description: null,
+    meal_time_id: shiftId,
+    side_dishes: isZavnPreview ? `${m.canh}; Rau củ luộc; Tráng miệng trái cây` : m.canh,
+    image_url: null,
+    date,
+  };
   return [
-    { ...base, id: lineId(wd, shiftId, 1), menu_line_id: lineId(wd, shiftId, 1), name: m.m1, category: "man", ingredients: `COMBO:${lineId(wd, shiftId, 1)}`, kind: "combo", columnName: "Mặn 1", isDefault: true },
-    { ...base, id: lineId(wd, shiftId, 2), menu_line_id: lineId(wd, shiftId, 2), name: m.m2, category: "man", ingredients: `COMBO:${lineId(wd, shiftId, 2)}`, kind: "combo", columnName: "Mặn 2" },
-    { ...base, id: lineId(wd, shiftId, 3), menu_line_id: lineId(wd, shiftId, 3), name: m.sub, category: "man", ingredients: `SUB:${lineId(wd, shiftId, 1)}:${lineId(wd, shiftId, 3)}`, kind: "substitute", columnName: "Món thay thế" },
-    { ...base, id: lineId(wd, shiftId, 4), menu_line_id: lineId(wd, shiftId, 4), name: m.chay, category: "chay", ingredients: null, kind: "single", isVegetarian: true, columnName: "Chay" },
+    {
+      ...base,
+      id: lineId(wd, shiftId, 1),
+      menu_line_id: lineId(wd, shiftId, 1),
+      name: m.m1,
+      category: "man",
+      ingredients: isZavnPreview ? "Gạo thơm 150g; Thịt/gà 120g; Gừng tươi; Hành lá" : `COMBO:${lineId(wd, shiftId, 1)}`,
+      kind: isZavnPreview ? "single" : "combo",
+      columnName: "Mặn 1",
+      isDefault: !isZavnPreview,
+    },
+    {
+      ...base,
+      id: lineId(wd, shiftId, 2),
+      menu_line_id: lineId(wd, shiftId, 2),
+      name: m.m2,
+      category: "man",
+      ingredients: isZavnPreview ? "Gạo thơm 150g; Cá phi lê 130g; Cà chua; Thì là" : `COMBO:${lineId(wd, shiftId, 2)}`,
+      kind: isZavnPreview ? "single" : "combo",
+      columnName: "Mặn 2",
+    },
+    {
+      ...base,
+      id: lineId(wd, shiftId, 3),
+      menu_line_id: lineId(wd, shiftId, 3),
+      name: m.sub,
+      category: "man",
+      ingredients: isZavnPreview ? "Gạo thơm 150g; Thịt nạc vai 110g; Rau theo mùa" : `SUB:${lineId(wd, shiftId, 1)}:${lineId(wd, shiftId, 3)}`,
+      kind: isZavnPreview ? "single" : "substitute",
+      columnName: "Món thay thế",
+    },
+    {
+      ...base,
+      id: lineId(wd, shiftId, 4),
+      menu_line_id: lineId(wd, shiftId, 4),
+      name: m.chay,
+      category: "chay",
+      ingredients: isZavnPreview ? "Đậu hũ non 120g; Nấm đùi gà 60g; Cà rốt; Nước tương" : null,
+      kind: "single",
+      isVegetarian: true,
+      columnName: "Chay",
+    },
   ];
 }
 
@@ -136,30 +208,111 @@ function seed(): Record<string, StoredOrder> {
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const PREVIEW_PROFILES = {
+  spartronics: {
+    employee: MOCK_EMPLOYEE,
+    config: {
+      tenant: "spartronics",
+      tenantName: "Spartronics Việt Nam",
+      hidePrice: true,
+      deadlineHours: DEADLINE_HOURS,
+      futureHorizonDays: FUTURE_HORIZON_DAYS,
+      capabilities: { orderingMode: "opt_out_default" as const, canteen: true, qrPass: true, groupOrdering: false },
+    },
+    staff: { canScan: true, canKitchen: true, canManual: true, canProxy: true, canRegView: true, canRegEdit: true, canRegImport: true, canReport: true, canTempCard: true },
+  },
+  zavn: {
+    employee: {
+      id: 5102,
+      employee_code: "ZV01842",
+      full_name: "Trần Minh Đức",
+      department: "Sản xuất — Line A",
+      position: "Kỹ thuật viên",
+      card_number: "ZV-001842",
+      avatar_url: null,
+      zalo_phone: "0908 234 567",
+    },
+    config: {
+      tenant: "zavn",
+      tenantName: "ZAVN",
+      hidePrice: true,
+      deadlineHours: 0,
+      futureHorizonDays: 14,
+      capabilities: {
+        orderingMode: "opt_in_select" as const,
+        canteen: false,
+        qrPass: true,
+        groupOrdering: false,
+        supportedLanguages: ["vi", "en", "de"] as ("vi" | "en" | "de")[],
+      },
+    },
+    staff: { canScan: true, canKitchen: false, canManual: false, canProxy: false, canRegView: false, canRegEdit: false, canRegImport: false, canReport: true, canTempCard: false },
+  },
+  hafu: {
+    employee: {
+      id: 6208,
+      employee_code: "HF00215",
+      full_name: "Lê Thị Hồng",
+      department: "Xưởng 1 — Tổ May",
+      position: "Tổ trưởng báo cơm",
+      card_number: "HF-880215",
+      avatar_url: null,
+      zalo_phone: "0977 889 900",
+    },
+    config: {
+      tenant: "hafu",
+      tenantName: "HAFU — Tân Lộc",
+      hidePrice: true,
+      deadlineHours: 0,
+      futureHorizonDays: 14,
+      capabilities: {
+        orderingMode: "group_and_personal" as const,
+        weeklyMenu: false,
+        canteen: false,
+        qrPass: true,
+        groupOrdering: true,
+        kitchenSummary: true,
+        supportedLanguages: ["vi"] as ("vi" | "en" | "de")[],
+      },
+    },
+    staff: { canScan: true, canKitchen: false, canManual: false, canProxy: false, canRegView: false, canRegEdit: false, canRegImport: false, canReport: true, canTempCard: false },
+  },
+};
+
+function currentPreviewProfile() {
+  const t = getDevPreviewTenant() ?? "spartronics";
+  return PREVIEW_PROFILES[t];
+}
+
 // ---- API ---------------------------------------------------------------------
 export async function mockBootstrap(): Promise<Bootstrap> {
   await delay(120);
-  return { employee: MOCK_EMPLOYEE, config: { tenant: "spartronics", hidePrice: true, deadlineHours: DEADLINE_HOURS, futureHorizonDays: FUTURE_HORIZON_DAYS }, staff: { canScan: true, canKitchen: true, canManual: true, canProxy: true, canRegView: true, canRegEdit: true, canRegImport: true, canReport: true, canTempCard: true } };
+  const p = currentPreviewProfile();
+  return { employee: p.employee, config: p.config, staff: p.staff };
 }
 
 function buildDay(date: string, today: string, now: number, orders: Record<string, StoredOrder>): WeeklyDay {
   const past = date < today;
   const hasMenu = dayKind(date) !== "sun";
+  const isZavn = getDevPreviewTenant() === "zavn";
+  const mealTimes = activeMealTimes();
   const menus: WeeklyDay["menus"] = {};
   const lockedShifts: WeeklyDay["lockedShifts"] = {};
   const dayOrders: WeeklyDay["orders"] = {};
   const entitlements: NonNullable<WeeklyDay["entitlements"]> = {};
-  for (const mt of MEAL_TIMES) {
+  for (const mt of mealTimes) {
     if (hasMenu) menus[mt.id] = dishesFor(date, mt.id);
-    lockedShifts[mt.id] = past || isLockedAt(now, date, DEADLINE_HOURS, mt);
+    lockedShifts[mt.id] = past || (isZavn ? false : isLockedAt(now, date, DEADLINE_HOURS, mt));
     const o = orders[key(date, mt.id)];
     if (o) {
       dayOrders[mt.id] = o.menu_line_id;
       entitlements[mt.id] = o.entitlement;
+    } else if (isZavn && hasMenu) {
+      entitlements[mt.id] = "main";
     }
   }
   const wdVN = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"][weekdayIndex(date)];
-  return { date, weekday: wdVN, isToday: date === today, isLocked: MEAL_TIMES.every((mt) => lockedShifts[mt.id]), lockedShifts, menus, orders: dayOrders, entitlements };
+  return { date, weekday: wdVN, isToday: date === today, isLocked: mealTimes.every((mt) => lockedShifts[mt.id]), lockedShifts, menus, orders: dayOrders, entitlements };
 }
 
 export async function mockWeekMenu(employeeId: number = MOCK_EMPLOYEE.id): Promise<WeeklyMenuData> {
@@ -172,7 +325,7 @@ export async function mockWeekMenu(employeeId: number = MOCK_EMPLOYEE.id): Promi
     Array.from({ length: 7 }, (_, i) => buildDay(addDays(start, i), today, now, orders)).filter(
       (d) => dayKind(d.date) !== "sun" || Object.keys(d.menus).length > 0 || Object.keys(d.orders).length > 0,
     );
-  return { shifts: SHIFTS, thisWeek: week(mon), nextWeek: week(addDays(mon, 7)), allowOrderingThisWeek: true };
+  return { shifts: activeShifts(), thisWeek: week(mon), nextWeek: week(addDays(mon, 7)), allowOrderingThisWeek: true };
 }
 
 export async function mockBatchOrder(input: BatchOrderInput, employeeId: number = MOCK_EMPLOYEE.id): Promise<BatchOrderResult> {
@@ -181,14 +334,16 @@ export async function mockBatchOrder(input: BatchOrderInput, employeeId: number 
   const today = ymdVN();
   const orders = storeOf(employeeId);
   const horizon = addDays(today, FUTURE_HORIZON_DAYS);
+  const isZavn = getDevPreviewTenant() === "zavn";
+  const mealTimes = activeMealTimes();
   const noPortion: BatchOrderResult["noPortion"] = [];
 
   const guard = (date: string, shiftId: number) => {
-    const mt = MEAL_TIMES.find((m) => m.id === shiftId);
+    const mt = mealTimes.find((m) => m.id === shiftId);
     if (!mt) throw new Error("Ca không tồn tại");
     if (date < today) throw new Error("Không thể đặt món cho ngày đã qua");
     if (date > horizon) throw new Error(`Chỉ được đăng ký trước tối đa ${FUTURE_HORIZON_DAYS} ngày`);
-    if (isLockedAt(now, date, DEADLINE_HOURS, mt)) throw new Error(`${mt.name} ngày ${date.slice(8, 10)}/${date.slice(5, 7)} đã quá hạn đăng ký`);
+    if (!isZavn && isLockedAt(now, date, DEADLINE_HOURS, mt)) throw new Error(`${mt.name} ngày ${date.slice(8, 10)}/${date.slice(5, 7)} đã quá hạn đăng ký`);
     return mt;
   };
 
@@ -200,11 +355,10 @@ export async function mockBatchOrder(input: BatchOrderInput, employeeId: number 
     guard(o.meal_date, o.meal_time_id);
     const valid = dishesFor(o.meal_date, o.meal_time_id).some((d) => d.menu_line_id === o.menu_line_id);
     if (!valid) throw new Error("Món không có trong thực đơn ca này");
-    // Luật Spartronics: mỗi ngày tối đa 2 suất hợp lệ (1 ca chính + 1 tăng ca); ca "none" ghi nhận nhưng không thành suất.
-    const rosterEnt: Entitlement = ROSTER[o.meal_time_id] ?? "none";
+    const rosterEnt: Entitlement = isZavn ? "main" : (ROSTER[o.meal_time_id] ?? "none");
     const validOtherShifts = Object.entries(orders)
       .filter(([k, val]) => k.startsWith(`${o.meal_date}|`) && Number(k.split("|")[1]) !== o.meal_time_id && val.entitlement !== "none");
-    if (rosterEnt !== "none" && validOtherShifts.length >= 2) {
+    if (!isZavn && rosterEnt !== "none" && validOtherShifts.length >= 2) {
       throw new Error("Mỗi ngày chỉ được đăng ký tối đa 2 suất ăn (1 ca chính + 1 tăng ca)");
     }
     if (rosterEnt === "none") {
@@ -241,9 +395,11 @@ const minToHm = (min: number) => {
 export async function mockPickupCard(): Promise<PickupCardData> {
   await delay(150);
   const today = ymdVN();
+  const isZavn = getDevPreviewTenant() === "zavn";
+  const mealTimes = activeMealTimes();
   const meals: PickupCardData["meals"] = [];
-  for (const mt of MEAL_TIMES) {
-    const o = effectiveOrder(today, mt.id);
+  for (const mt of mealTimes) {
+    const o = isZavn ? load()[key(today, mt.id)] ?? null : effectiveOrder(today, mt.id);
     if (!o) continue;
     const dish = dishesFor(today, mt.id).find((d) => d.menu_line_id === o.menu_line_id);
     if (!dish) continue;
@@ -259,17 +415,19 @@ export async function mockPickupCard(): Promise<PickupCardData> {
       pickup_time: o.pickup_time ?? null,
     });
   }
-  return { date: today, employee: MOCK_EMPLOYEE, scan_value: MOCK_EMPLOYEE.card_number || MOCK_EMPLOYEE.employee_code, meals };
+  const emp = currentPreviewProfile().employee;
+  return { date: today, employee: emp, scan_value: emp.card_number || emp.employee_code, meals };
 }
 
 export async function mockOrderHistory(): Promise<OrderHistoryItem[]> {
   await delay(150);
   const orders = load();
+  const mealTimes = activeMealTimes();
   return Object.entries(orders)
     .map(([k, o]) => {
       const [date, sid] = k.split("|");
       // Ca có thể bị gỡ khỏi cấu hình — bỏ qua thay vì ném lỗi làm trắng màn lịch sử.
-      const mt = MEAL_TIMES.find((m) => m.id === Number(sid));
+      const mt = mealTimes.find((m) => m.id === Number(sid));
       if (!mt) return null;
       const dish = dishesFor(date, mt.id).find((d) => d.menu_line_id === o.menu_line_id);
       return { meal_date: date, meal_time_id: mt.id, meal_time_name: mt.name, serve_window: serveWindow(mt), food_name: dish?.name ?? "—", entitlement: o.entitlement, picked_up: !!o.picked_up, pickup_time: o.pickup_time ?? null };

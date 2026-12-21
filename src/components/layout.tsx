@@ -3,6 +3,17 @@ import Page from "./page";
 import Footer from "./footer";
 import { ScrollRestoration } from "./scroll-restoration";
 import AuthGate from "./auth-gate";
+import { useBootstrap } from "@/state/ordering";
+import { useSyncBootstrapLocale } from "@/i18n";
+
+function LocaleSync() {
+  const boot = useBootstrap();
+  useSyncBootstrapLocale(
+    boot?.employee?.preferred_language,
+    boot?.config?.capabilities?.supportedLanguages,
+  );
+  return null;
+}
 
 export default function Layout() {
   return (
@@ -11,6 +22,7 @@ export default function Layout() {
       style={{ background: "var(--bg-page)", color: "var(--fg-1)" }}
     >
       <AuthGate>
+        <LocaleSync />
         <Page />
         <Footer />
       </AuthGate>

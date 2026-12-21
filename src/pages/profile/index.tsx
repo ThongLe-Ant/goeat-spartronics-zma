@@ -5,21 +5,33 @@ import toast from "react-hot-toast";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Btn } from "@/components/ui";
 import { GreenHeader } from "@/components/green-header";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { I } from "@/components/icons";
-import { useBootstrap, useResetSession } from "@/state/ordering";
-import { API_MODE, TENANT } from "@/api/config";
-import { logout } from "@/api/auth";
+import { useBootstrap, useResetSession, useWeekMenu } from "@/state/ordering";
+import { usePickupCard } from "@/state/pickup";
+import { useI18n } from "@/i18n";
+import { API_MODE, TENANT, getActiveTenant, getSavedUserTenants } from "@/api/config";
+import { logout, switchToTenant } from "@/api/auth";
 import { staffGroupsFor, staffMenuFor } from "@/lib/staff-menu";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
   const boot = useBootstrap();
   const resetSession = useResetSession();
+  const { reload: reloadWeek } = useWeekMenu();
+  const { reload: reloadCard } = usePickupCard();
+  const { t } = useI18n();
   const emp = boot?.employee;
-  const staffItems = staffMenuFor(boot?.staff);
-  const staffGroups = staffGroupsFor(boot?.staff);
+  const staffItems = staffMenuFor(boot?.staff, t);
+  const staffGroups = staffGroupsFor(boot?.staff, t);
+  const supportedLanguages = boot?.config?.capabilities?.supportedLanguages;
+  const showLanguagePicker = (supportedLanguages?.length ?? 1) > 1;
 
   const [helpOpen, setHelpOpen] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const activeTenant = getActiveTenant();
+  const savedTenants = getSavedUserTenants();
+  const tenantLabel = boot?.config?.tenantName ?? activeTenant?.name ?? boot?.config?.tenant ?? TENANT;
 
   const account: Array<{
     icon: keyof typeof I;
@@ -28,11 +40,14 @@ export default function ProfilePage() {
     detail?: string | null;
     go?: () => void;
   }> = [
-    { icon: "user", tone: "teal", label: "Thông tin cá nhân", detail: emp?.employee_code, go: () => navigate("/profile/edit") },
-    { icon: "phone", tone: "blue", label: "Số Zalo đã liên kết", detail: emp?.zalo_phone ?? "Chưa liên kết" },
-    { icon: "ticket", tone: "teal", label: "Thẻ nhận cơm", detail: emp?.card_number ?? emp?.employee_code, go: () => navigate("/qr") },
-    { icon: "receipt", tone: "orange", label: "Lịch sử suất ăn", go: () => navigate("/orders") },
-    { icon: "info", tone: "blue", label: "Hướng dẫn & trợ giúp", go: () => setHelpOpen(true) },
+    ...(savedTenants.length > 1
+      ? [{ icon: "store" as const, tone: "teal" as const, label: t("profile.unit"), detail: activeTenant?.shortName ?? tenantLabel, go: () => setSwitchOpen(true) }]
+      : []),
+    { icon: "user", tone: "teal", label: t("profile.personalInfo"), detail: emp?.employee_code, go: () => navigate("/profile/edit") },
+    { icon: "phone", tone: "blue", label: t("profile.linkedZalo"), detail: emp?.zalo_phone ?? t("profile.notLinked") },
+    { icon: "ticket", tone: "teal", label: t("qr.title"), detail: emp?.card_number ?? emp?.employee_code, go: () => navigate("/qr") },
+    { icon: "receipt", tone: "orange", label: t("orders.title"), go: () => navigate("/orders") },
+    { icon: "info", tone: "blue", label: t("profile.helpTitle"), go: () => setHelpOpen(true) },
   ];
 
   return (
@@ -42,7 +57,7 @@ export default function ProfilePage() {
           <ProfileAvatar src={emp?.avatar_url} size={58} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 19, letterSpacing: "-0.01em", color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {emp?.full_name ?? "Đang tải…"}
+              {emp?.full_name ?? t("common.loading")}
             </div>
             <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ge-on-header)", marginTop: 2, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               {emp?.position ?? ""}
@@ -50,7 +65,7 @@ export default function ProfilePage() {
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-          {([["Bộ phận", emp?.department ?? "—"], ["Mã thẻ", emp?.card_number ?? emp?.employee_code ?? "—"]] as [string, string][]).map(([k, v]) => (
+          {([[t("profile.department"), emp?.department ?? "—"], [t("profile.cardNumber"), emp?.card_number ?? emp?.employee_code ?? "—"]] as [string, string][]).map(([k, v]) => (
             <div key={k} style={{ flex: 1, minWidth: 0, background: "var(--ge-glass)", border: "1px solid var(--ge-glass-line)", borderRadius: 14, padding: "9px 12px" }}>
               <div style={{ fontSize: 11, fontWeight: 600, color: "var(--ge-on-header)" }}>{k}</div>
               <div className="tnum" style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 13.5, lineHeight: 1.3, color: "#fff", marginTop: 2, overflowWrap: "anywhere" }}>{v}</div>
@@ -89,10 +104,10 @@ export default function ProfilePage() {
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: "block", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16 }}>
-                Nghiệp vụ nhà máy
+                {t("profile.opsEntry")}
               </span>
               <span style={{ display: "block", fontSize: 12.5, opacity: 1, marginTop: 2 }}>
-                {staffGroups.map((g) => g.label).join(" · ")} ({staffItems.length} mục)
+                {staffGroups.map((g) => g.label).join(" · ")} ({t("profile.opsCount", { count: staffItems.length })})
               </span>
             </span>
             <I.chevR size={19} style={{ opacity: 0.8, flexShrink: 0 }} />
@@ -100,10 +115,35 @@ export default function ProfilePage() {
         </div>
       )}
 
+      {/* Ngôn ngữ hiển thị — chỉ bật cho đơn vị hỗ trợ đa ngôn ngữ (ZAVN: VI / EN / DE) */}
+      {showLanguagePicker && (
+        <div style={{ padding: "18px 16px 0" }}>
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5, color: "var(--fg-1)", letterSpacing: "-0.01em" }}>
+              {t("profile.languageTitle")}
+            </div>
+            <span style={{ fontSize: 11.5, color: "var(--fg-3)", fontWeight: 500 }}>
+              {t("profile.languageSub")}
+            </span>
+          </div>
+          <div style={{ background: "#fff", border: "1px solid var(--ge-sage-line)", borderRadius: 16, padding: 10, boxShadow: "var(--ge-shadow-card)" }}>
+            <LanguageSwitcher
+              variant="cards"
+              supported={supportedLanguages}
+              persistRemote
+              onChanged={() => {
+                void reloadWeek(true);
+                reloadCard();
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Tài khoản */}
       <div style={{ padding: "20px 16px 0" }}>
         <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5, color: "var(--fg-1)", letterSpacing: "-0.01em", marginBottom: 10 }}>
-          Tài khoản
+          {t("profile.accountSection")}
         </div>
         <div style={{ background: "#fff", border: "1px solid var(--ge-sage-line)", borderRadius: 16, overflow: "hidden", boxShadow: "var(--ge-shadow-card)" }}>
           {account.map((r, i) => {
@@ -151,17 +191,86 @@ export default function ProfilePage() {
           onClick={() => {
             logout();
             resetSession();
-            toast("Đã đăng xuất");
+            toast(t("profile.loggedOut"));
             if (API_MODE === "live") window.location.reload();
           }}
           style={{ color: "var(--danger-700)" }}
         >
-          Đăng xuất
+          {t("profile.logoutTitle")}
         </Btn>
         <div style={{ textAlign: "center", fontSize: 11.5, color: "var(--fg-4)", marginTop: 14 }}>
-          GoEat · {TENANT} · {API_MODE === "mock" ? "dữ liệu thử" : "kết nối máy chủ"}
+          GoEat · {tenantLabel} · {API_MODE === "mock" ? t("profile.modeMock") : t("profile.modeLive")}
         </div>
       </div>
+
+      {switchOpen && savedTenants.length > 1 && (
+        <div
+          onClick={() => setSwitchOpen(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(15, 23, 42, 0.52)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}
+        >
+          <div
+            role="dialog"
+            aria-label="Chuyển đơn vị làm việc"
+            className="ge-reveal"
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 360, background: "#ffffff", borderRadius: 22, padding: 18 }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+              <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "var(--fg-1)" }}>
+                {t("profile.switchUnitTitle")}
+              </div>
+              <button
+                type="button"
+                aria-label={t("common.close")}
+                onClick={() => setSwitchOpen(false)}
+                style={{ width: 34, height: 34, borderRadius: 999, border: "none", background: "var(--bg-soft)", color: "var(--fg-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+              >
+                <I.x size={17} />
+              </button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {savedTenants.map((tItem) => {
+                const isCurrent = tItem.id === activeTenant?.id;
+                return (
+                  <button
+                    key={tItem.id}
+                    type="button"
+                    onClick={() => {
+                      if (!isCurrent) {
+                        switchToTenant(tItem);
+                        resetSession();
+                        toast.success(t("profile.switchingTo", { unit: tItem.name }));
+                        window.location.reload();
+                      }
+                      setSwitchOpen(false);
+                    }}
+                    style={{
+                      width: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      padding: "11px 13px",
+                      borderRadius: 14,
+                      border: `1.5px solid ${isCurrent ? "var(--fd-wd-solid)" : "var(--ge-sage-line)"}`,
+                      background: isCurrent ? "var(--fd-wd-track)" : "#fff",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      font: "inherit",
+                    }}
+                  >
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontWeight: 700, fontSize: 14, color: "var(--fg-1)" }}>
+                        {tItem.name}
+                      </span>
+                    </span>
+                    {isCurrent && <I.check size={17} style={{ color: "var(--fd-wd-solid)", flexShrink: 0 }} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {helpOpen && (
         <div
@@ -177,11 +286,11 @@ export default function ProfilePage() {
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
               <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "var(--fg-1)" }}>
-                Hướng dẫn & trợ giúp
+                {t("profile.helpTitle")}
               </div>
               <button
                 type="button"
-                aria-label="Đóng hướng dẫn"
+                aria-label={t("common.close")}
                 onClick={() => setHelpOpen(false)}
                 style={{ width: 34, height: 34, borderRadius: 999, border: "none", background: "var(--bg-soft)", color: "var(--fg-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
               >
@@ -190,20 +299,20 @@ export default function ProfilePage() {
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5, color: "var(--fg-2)", lineHeight: 1.5 }}>
               <div>
-                <strong style={{ color: "var(--fg-1)" }}>1. Đổi món suất ăn ca:</strong> Vào mục <strong>Thực đơn</strong>, chọn ngày và đổi món trước giờ chốt của từng ca.
+                <strong style={{ color: "var(--fg-1)" }}>{t("profile.helpStep1Title")}</strong> {t("profile.helpStep1Body")}
               </div>
               <div>
-                <strong style={{ color: "var(--fg-1)" }}>2. Nhận cơm tại quầy:</strong> Mở tab <strong>QR</strong> giữa thanh điều hướng để nhân viên bếp quét, hoặc quẹt thẻ nhân viên như thường lệ.
+                <strong style={{ color: "var(--fg-1)" }}>{t("profile.helpStep2Title")}</strong> {t("profile.helpStep2Body")}
               </div>
               <div>
-                <strong style={{ color: "var(--fg-1)" }}>3. Sai thông tin / đổi SĐT:</strong> Liên hệ trực tiếp phòng <strong>Nhân sự (HR)</strong> hoặc bộ phận <strong>Bếp nhà máy Spartronics</strong> để cập nhật hồ sơ.
+                <strong style={{ color: "var(--fg-1)" }}>{t("profile.helpStep3Title")}</strong> {t("profile.helpStep3Body", { unit: tenantLabel })}
               </div>
               <div style={{ padding: "10px 12px", borderRadius: 12, background: "var(--ge-sage)", border: "1px solid var(--ge-sage-line)", fontSize: 12.5, color: "var(--fg-2)" }}>
-                Email hỗ trợ kỹ thuật GoEat: <strong>thongproleminh@gmail.com</strong>
+                {t("profile.supportEmail")} <strong>thongproleminh@gmail.com</strong>
               </div>
             </div>
             <Btn full size="lg" style={{ marginTop: 14 }} onClick={() => setHelpOpen(false)}>
-              Đã hiểu
+              {t("profile.understood")}
             </Btn>
           </div>
         </div>

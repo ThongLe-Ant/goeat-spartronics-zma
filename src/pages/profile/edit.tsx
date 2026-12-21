@@ -3,9 +3,10 @@ import { ScreenHeader } from "@/components/ui";
 import { I } from "@/components/icons";
 import { useBootstrap } from "@/state/ordering";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { useI18n } from "@/i18n";
 import "./profile.css";
 
-// Lưới lục giác của trang Tài khoản Spartronics, rút gọn cho bìa trên điện thoại.
+// Lưới lục giác của trang Tài khoản GoEat, rút gọn cho bìa trên điện thoại.
 function ProfileCover() {
   return (
     <svg
@@ -52,14 +53,15 @@ function ProfileCover() {
 
 export default function EditProfilePage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const emp = useBootstrap()?.employee;
   const fields = [
-    { label: "Bộ phận / Phân xưởng", value: emp?.department, Icon: I.store },
-    { label: "Chức danh", value: emp?.position, Icon: I.user },
-    { label: "Mã thẻ nhận cơm", value: emp?.card_number, Icon: I.ticket },
+    { label: t("profile.editDeptLabel"), value: emp?.department, Icon: I.store },
+    { label: t("profile.editPosLabel"), value: emp?.position, Icon: I.user },
+    { label: t("profile.editCardLabel"), value: emp?.card_number, Icon: I.ticket },
     {
-      label: "Số Zalo liên kết",
-      value: emp?.zalo_phone || "Chưa liên kết",
+      label: t("profile.editZaloLabel"),
+      value: emp?.zalo_phone || t("profile.notLinked"),
       Icon: I.phone,
     },
   ];
@@ -67,7 +69,7 @@ export default function EditProfilePage() {
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
       <ScreenHeader
-        title="Thông tin cá nhân"
+        title={t("profile.personalInfo")}
         onBack={() =>
           window.history.state?.idx > 0
             ? navigate(-1)
@@ -86,10 +88,10 @@ export default function EditProfilePage() {
           <ProfileCover />
           <div className="profile-identity">
             <ProfileAvatar src={emp?.avatar_url} size={88} />
-            <h1>{emp?.full_name || "Đang tải…"}</h1>
+            <h1>{emp?.full_name || t("common.loading")}</h1>
             {emp?.employee_code && (
               <span className="tnum">
-                <I.ticket size={15} /> Mã nhân viên{" "}
+                <I.ticket size={15} /> {t("profile.employeeCode")}{" "}
                 <strong>{emp.employee_code}</strong>
               </span>
             )}
@@ -108,7 +110,7 @@ export default function EditProfilePage() {
                 </span>
                 {label}
               </dt>
-              <dd className="tnum">{value || "Chưa cập nhật"}</dd>
+              <dd className="tnum">{value || t("profile.notUpdated")}</dd>
             </div>
           ))}
         </dl>
@@ -124,7 +126,7 @@ export default function EditProfilePage() {
           }}
         >
           <I.info size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-          Nếu thông tin hoặc số điện thoại liên kết chưa đúng, hãy báo phòng Nhân sự để cập nhật. Hồ sơ sẽ tự đồng bộ trên GoEat.
+          {t("profile.editHrNote")}
         </p>
       </div>
     </div>
