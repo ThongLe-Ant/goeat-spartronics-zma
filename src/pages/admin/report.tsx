@@ -16,7 +16,7 @@ import { fetchMealDayReport } from "@/api/report";
 import { addDays, ymdVN } from "@/lib/date-vn";
 import { DayLeaf } from "@/components/admin/day-leaf";
 import { CalendarDateStrip } from "@/components/admin/calendar-date-strip";
-import { localizeShiftName, useI18n, type MessageKey } from "@/i18n";
+import { localizeShiftName, useI18n } from "@/i18n";
 import type { MealDayReport, ReportShift } from "@/api/types";
 
 /** Cửa sổ ngày: 11 ngày đã qua + hôm nay + 2 ngày tới. */
@@ -34,23 +34,14 @@ const SHIFT_CARD_BG = [
   "linear-gradient(135deg, #3f586b 0%, #2a3e4d 100%)",
 ];
 
-function extraBreakdown(
-  s: ReportShift,
-  tr: (k: MessageKey, p?: Record<string, string | number>) => string,
-): string | undefined {
-  const parts: string[] = [];
-  if (s.extra_new_workers > 0) parts.push(tr("report.extraNewWorkers", { count: s.extra_new_workers }));
-  if (s.extra_guests > 0) parts.push(tr("report.extraGuests", { count: s.extra_guests }));
-  return parts.length ? parts.join(", ") : undefined;
-}
-
 function ShiftColorCard({ s, index, future }: { s: ReportShift; index: number; future: boolean }) {
   const { locale, t: tr } = useI18n();
   const over = s.dishes.reduce((sum, d) => sum + Math.max(0, d.picked - d.actual), 0);
   const progressPct = future ? 0 : Math.min(100, pct(s.picked, s.to_cook));
-  const extra = s.exception + s.extra_total;
+  // Khớp 100% web Spartronics (`meal-day-client-page.tsx`): Ngoại lệ chỉ tính đúng `s.exception`
+  // (không cộng `extra_total` vì ở chế độ đăng ký số tổng, `extra_total` chính là số suất đã nằm trong Cần nấu).
+  const exceptionCount = s.exception;
   const bg = SHIFT_CARD_BG[index % SHIFT_CARD_BG.length];
-  const extDesc = extraBreakdown(s, tr);
 
   return (
     <section
@@ -155,12 +146,11 @@ function ShiftColorCard({ s, index, future }: { s: ReportShift; index: number; f
             fontWeight: 700,
             padding: "3px 9px",
             borderRadius: 999,
-            background: extra > 0 ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.14)",
-            color: extra > 0 ? "#0F172A" : "#ffffff",
+            background: exceptionCount > 0 ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.14)",
+            color: exceptionCount > 0 ? "#0F172A" : "#ffffff",
           }}
         >
-          {tr("report.exception")}: {n(extra)}
-          {extDesc ? ` (${extDesc})` : ""}
+          {tr("report.exception")}: {n(exceptionCount)}
         </span>
       </div>
 
@@ -273,7 +263,7 @@ function ReportScreen() {
 
   const t = data?.totals;
   const future = date > ymdVN();
-  const dayExtra = t ? t.exception + t.extra_total : 0;
+  const dayException = t ? t.exception : 0;
 
   return (
     <div style={{ height: "100%", background: "var(--ge-sage)", display: "flex", flexDirection: "column" }}>
@@ -325,7 +315,7 @@ function ReportScreen() {
                     { label: tr("report.toCook"), val: t.to_cook, fg: "var(--fd-wd-deep)", bg: "#ffffff", bd: "var(--fd-wd-line-strong)" },
                     { label: tr("report.picked"), val: future ? null : t.picked, fg: "var(--success-700)", bg: "var(--success-50)", bd: "var(--ge-sage-line)" },
                     { label: tr("report.missed"), val: future ? null : t.missed, fg: t.missed > 0 ? "var(--fd-accent-ink)" : "var(--fg-3)", bg: "var(--ge-cream)", bd: "var(--ge-sage-line)" },
-                    { label: tr("report.exception"), val: dayExtra, fg: dayExtra > 0 ? "#5141a7" : "var(--fg-3)", bg: "#f4f2ff", bd: "var(--ge-sage-line)" },
+                    { label: tr("report.exception"), val: dayException, fg: dayException > 0 ? "#5141a7" : "var(--fg-3)", bg: "#f4f2ff", bd: "var(--ge-sage-line)" },
                   ].map((k) => (
                     <div key={k.label} style={{ background: k.bg, border: `1px solid ${k.bd}`, borderRadius: 14, padding: "9px 6px", textAlign: "center", boxShadow: "var(--ge-shadow-card)" }}>
                       <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--fg-3)" }}>{k.label}</div>
