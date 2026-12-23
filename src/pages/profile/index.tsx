@@ -7,17 +7,18 @@ import { Btn } from "@/components/ui";
 import { GreenHeader } from "@/components/green-header";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { I } from "@/components/icons";
-import { useBootstrap, useResetSession, useWeekMenu } from "@/state/ordering";
+import { useBootstrap, useResetSession, useUpdateEmployee, useWeekMenu } from "@/state/ordering";
 import { usePickupCard } from "@/state/pickup";
 import { useI18n } from "@/i18n";
 import { API_MODE, TENANT, getActiveTenant, getSavedUserTenants } from "@/api/config";
-import { logout, switchToTenant } from "@/api/auth";
+import { isLive, linkZaloPhoneAccount, logout, switchToTenant } from "@/api/auth";
 import { staffGroupsFor, staffMenuFor } from "@/lib/staff-menu";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
   const boot = useBootstrap();
   const resetSession = useResetSession();
+  const updateEmployee = useUpdateEmployee();
   const { reload: reloadWeek } = useWeekMenu();
   const { reload: reloadCard } = usePickupCard();
   const { t } = useI18n();
@@ -29,9 +30,31 @@ export default function ProfilePage() {
 
   const [helpOpen, setHelpOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
+  const [linkPhoneOpen, setLinkPhoneOpen] = useState(false);
+  const [linkingPhone, setLinkingPhone] = useState(false);
   const activeTenant = getActiveTenant();
   const savedTenants = getSavedUserTenants();
   const tenantLabel = boot?.config?.tenantName ?? activeTenant?.name ?? boot?.config?.tenant ?? TENANT;
+
+  const handleLinkPhone = async () => {
+    setLinkingPhone(true);
+    try {
+      const updated = await linkZaloPhoneAccount();
+      updateEmployee(updated);
+      toast.success(t("profile.linkAccountSuccess"));
+      setLinkPhoneOpen(false);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      const code = e && typeof e === "object" ? (e as { code?: number }).code : undefined;
+      if (msg === "PHONE_DENIED" || code === -2002 || code === -2003 || code === -201 || code === -202 || code === -1401) {
+        toast(t("profile.linkAccountDenied"));
+      } else {
+        toast.error(msg || t("auth.errorFallback"));
+      }
+    } finally {
+      setLinkingPhone(false);
+    }
+  };
 
   const account: Array<{
     icon: keyof typeof I;
@@ -44,7 +67,13 @@ export default function ProfilePage() {
       ? [{ icon: "store" as const, tone: "teal" as const, label: t("profile.unit"), detail: activeTenant?.shortName ?? tenantLabel, go: () => setSwitchOpen(true) }]
       : []),
     { icon: "user", tone: "teal", label: t("profile.personalInfo"), detail: emp?.employee_code, go: () => navigate("/profile/edit") },
-    { icon: "phone", tone: "blue", label: t("profile.linkedZalo"), detail: emp?.zalo_phone ?? t("profile.notLinked") },
+    {
+      icon: "phone",
+      tone: "blue",
+      label: emp?.zalo_phone ? t("profile.linkedZalo") : t("profile.linkAccount"),
+      detail: emp?.zalo_phone ?? t("profile.notLinked"),
+      ...(!emp?.zalo_phone && isLive ? { go: () => setLinkPhoneOpen(true) } : {}),
+    },
     { icon: "ticket", tone: "teal", label: t("qr.title"), detail: emp?.card_number ?? emp?.employee_code, go: () => navigate("/qr") },
     { icon: "receipt", tone: "orange", label: t("orders.title"), go: () => navigate("/orders") },
     { icon: "info", tone: "blue", label: t("profile.helpTitle"), go: () => setHelpOpen(true) },
@@ -268,6 +297,57 @@ export default function ProfilePage() {
                 );
               })}
             </div>
+          </div>
+        </div>
+      )}
+
+      {linkPhoneOpen && (
+        <div
+          onClick={() => !linkingPhone && setLinkPhoneOpen(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(15, 23, 42, 0.52)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}
+        >
+          <div
+            role="dialog"
+            aria-label={t("profile.linkAccountTitle")}
+            className="ge-reveal"
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 360, background: "#ffffff", borderRadius: 22, padding: 18 }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+              <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 17, color: "var(--fg-1)" }}>
+                {t("profile.linkAccountTitle")}
+              </div>
+              <button
+                type="button"
+                aria-label={t("common.close")}
+                disabled={linkingPhone}
+                onClick={() => setLinkPhoneOpen(false)}
+                style={{ width: 34, height: 34, borderRadius: 999, border: "none", background: "var(--bg-soft)", color: "var(--fg-2)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+              >
+                <I.x size={17} />
+              </button>
+            </div>
+            <div style={{ fontSize: 13.5, color: "var(--fg-2)", lineHeight: 1.55 }}>
+              {t("profile.linkAccountDesc")}
+            </div>
+            <Btn
+              full
+              size="lg"
+              style={{ marginTop: 16 }}
+              disabled={linkingPhone}
+              onClick={handleLinkPhone}
+              icon={<I.phone size={18} />}
+            >
+              {linkingPhone ? t("profile.linkAccountLinking") : t("profile.linkAccountBtn")}
+            </Btn>
+            <button
+              type="button"
+              disabled={linkingPhone}
+              onClick={() => setLinkPhoneOpen(false)}
+              style={{ marginTop: 10, width: "100%", background: "transparent", border: "none", color: "var(--fg-3)", fontSize: 13.5, fontWeight: 600, padding: "6px 0", cursor: "pointer", font: "inherit" }}
+            >
+              {t("profile.linkAccountLater")}
+            </button>
           </div>
         </div>
       )}

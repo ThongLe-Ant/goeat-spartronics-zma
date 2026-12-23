@@ -1,9 +1,13 @@
-// GoEat ZMA — đăng nhập bằng Zalo qua GoEat Gateway (đa đơn vị theo SĐT).
-// Luồng: zmp-sdk getAccessToken + getPhoneNumber().token ➝ POST goeat.vn/api/zma/auth/login
-//   - Khớp 1 đơn vị ➝ lưu tenant + bearer token và vào thẳng màn hình nhà máy đó.
-//   - Khớp >1 đơn vị ➝ trả danh sách đơn vị để người dùng chọn (hỗ trợ chuyển qua lại).
-//   - Chưa có SĐT (404 NEED_LINK) ➝ chọn đơn vị + nhập mã NV để liên kết lần đầu.
-//   - Nếu Gateway chưa triển khai (404 không có code), tự fallback thẳng về DEFAULT_API_BASE.
+// GoEat ZMA — đăng nhập mặc định bằng Zalo access_token (chuẩn authen-user)
+// và liên kết số điện thoại SAU khi đăng nhập (chuẩn Chính sách 6.5 Liên kết tài khoản).
+//
+// Luồng mở app (0 nút "Đăng nhập với Zalo", 0 popup xin SĐT):
+//   1. Tự động gọi getAccessToken() ➝ POST goeat.vn/api/zma/auth/login { access_token }
+//      - Đã liên kết 1 đơn vị ➝ vào thẳng màn hình nhà máy đó.
+//      - Đã liên kết >1 đơn vị ➝ chọn đơn vị làm việc.
+//      - Chưa liên kết (404 NEED_LINK) ➝ chọn đơn vị + nhập mã NV (+ 4 số cuối SĐT nếu hồ sơ có SĐT).
+//   2. Sau khi đăng nhập thành công: người dùng có thể chủ động vào Cá nhân ➝ "Liên kết tài khoản"
+//      để gọi getPhoneNumber() và gắn SĐT Zalo vào hồ sơ nhân sự.
 import { getAccessToken, getPhoneNumber } from "zmp-sdk/apis";
 import { ApiError, api } from "./client";
 import {
@@ -18,10 +22,17 @@ import {
   setSavedUserTenants,
   setToken,
 } from "./config";
-import type { AuthErrorCode, LoginResult, TenantInfo, TenantSessionMatch } from "./types";
+import type {
+  AuthErrorCode,
+  EmployeeProfile,
+  LoginResult,
+  TenantInfo,
+  TenantSessionMatch,
+} from "./types";
 
 /** Mã NV để đăng nhập thẳng khi thử live ngoài Zalo (BFF phải bật ZMA_DEV_LOGIN=1). */
-export const DEV_EMPLOYEE_CODE: string = (import.meta.env.VITE_DEV_EMPLOYEE_CODE as string | undefined)?.trim() ?? "";
+export const DEV_EMPLOYEE_CODE: string =
+  (import.meta.env.VITE_DEV_EMPLOYEE_CODE as string | undefined)?.trim() ?? "";
 
 export const isLive = API_MODE === "live";
 
@@ -49,11 +60,22 @@ export function authErrorTenantId(e: unknown): string | null {
   return null;
 }
 
-async function zaloCredentials(): Promise<{ access_token: string; phone_token: string }> {
+export function authErrorZaloName(e: unknown): string | null {
+  if (e instanceof ApiError) {
+    const name = (e.body as { zalo_profile?: { name?: string | null } } | null)
+      ?.zalo_profile?.name;
+    return typeof name === "string" && name.trim() ? name.trim() : null;
+  }
+  return null;
+}
+
+/** Chỉ lấy access_token mặc định của Zalo (không xin số điện thoại). */
+async function zaloAccessToken(): Promise<string> {
   const access_token = await getAccessToken();
-  const { token } = await getPhoneNumber();
-  if (!token) throw new Error("Bạn cần cho phép chia sẻ số điện thoại Zalo để đăng nhập.");
-  return { access_token, phone_token: token };
+  if (!access_token) {
+    throw new Error("Không lấy được phiên Zalo hiện tại. Vui lòng đóng và mở lại Mini App.");
+  }
+  return access_token;
 }
 
 function finishSingle(r: LoginResult, tenant?: TenantInfo, userTenants?: TenantInfo[]): LoginResult {
@@ -83,7 +105,7 @@ export function selectTenantSession(match: TenantSessionMatch, allTenants?: Tena
   setToken(match.token);
 }
 
-/** Đổi sang đơn vị khác: xoá token cũ và yêu cầu xác thực lại sạch cho đơn vị mới. */
+/** Đổi sang đơn vị khác: xoá token cũ và tự động xác thực lại cho đơn vị mới. */
 export function switchToTenant(tenant: TenantInfo) {
   setActiveTenant(tenant);
   setToken(null);
@@ -104,6 +126,7 @@ export async function fetchAvailableTenants(): Promise<TenantInfo[]> {
   }
 }
 
+/** Đăng nhập mặc định bằng Zalo access_token — KHÔNG gọi getPhoneNumber(). */
 export async function loginWithZalo(): Promise<LoginOutcome> {
   if (DEV_EMPLOYEE_CODE) {
     const r = await api<LoginResult>("/api/zma/auth/dev-login", {
@@ -113,19 +136,19 @@ export async function loginWithZalo(): Promise<LoginOutcome> {
     return { kind: "authenticated", result: finishSingle(r) };
   }
 
-  const creds = await zaloCredentials();
+  const access_token = await zaloAccessToken();
 
   if (USE_GATEWAY) {
     try {
-      // Nếu người dùng vừa bấm "Chuyển đơn vị", gửi kèm `tenant_id` để vào thẳng đơn vị đích không bị hỏi lại.
       const preferredTenantId = getActiveTenant()?.id;
       const gw = await api<GatewayLoginResponse>("/api/zma/auth/login", {
         baseUrl: GATEWAY_BASE,
-        body: preferredTenantId ? { ...creds, tenant_id: preferredTenantId } : creds,
+        body: preferredTenantId
+          ? { access_token, tenant_id: preferredTenantId }
+          : { access_token },
         skipAuth: true,
       });
       if (gw.mode === "choose_tenant" && gw.matches && gw.matches.length > 0) {
-        // Chỉ lưu metadata đơn vị (không lưu token của đơn vị chưa chọn vào localStorage).
         setSavedUserTenants(gw.matches.map((m) => m.tenant));
         return { kind: "choose_tenant", matches: gw.matches };
       }
@@ -137,13 +160,11 @@ export async function loginWithZalo(): Promise<LoginOutcome> {
           result: finishSingle(
             { token: gw.token, employee: gw.employee },
             tenant,
-            allTenants
+            allTenants,
           ),
         };
       }
     } catch (err) {
-      // Nếu Gateway chưa bật route (404 không kèm code nghiệp vụ) thì fallback thẳng về DEFAULT_API_BASE
-      // (phone_token chưa bị tiêu thụ nên vẫn dùng được ngay).
       const isMissingRoute =
         err instanceof ApiError && err.status === 404 && !authErrorCode(err);
       if (!isMissingRoute) throw err;
@@ -152,28 +173,37 @@ export async function loginWithZalo(): Promise<LoginOutcome> {
 
   const fallback = await api<LoginResult>("/api/zma/auth/login", {
     baseUrl: DEFAULT_API_BASE,
-    body: creds,
+    body: { access_token },
     skipAuth: true,
   });
   return { kind: "authenticated", result: finishSingle(fallback, DEFAULT_TENANTS[0]) };
 }
 
-/** Liên kết Zalo với hồ sơ NV theo đơn vị & mã NV. */
+/** Xác thực & gắn hồ sơ NV lần đầu bằng access_token + mã NV (+ 4 số cuối SĐT nếu cần). */
 export async function linkEmployee(
   employeeCode: string,
   tenantId?: string,
-  tenants: TenantInfo[] = DEFAULT_TENANTS
+  tenants: TenantInfo[] = DEFAULT_TENANTS,
+  phoneLast4?: string,
 ): Promise<LoginResult> {
-  const creds = await zaloCredentials();
+  const access_token = await zaloAccessToken();
   const code = employeeCode.trim().toUpperCase();
+  const last4 = phoneLast4?.replace(/\D/g, "") || undefined;
   const chosenTenant =
     tenants.find((t) => t.id === tenantId) ?? tenants[0] ?? DEFAULT_TENANTS[0];
+
+  const payload = {
+    access_token,
+    tenant_id: chosenTenant.id,
+    employee_code: code,
+    ...(last4 ? { phone_last4: last4 } : {}),
+  };
 
   if (USE_GATEWAY) {
     try {
       const gw = await api<GatewayLoginResponse>("/api/zma/auth/link", {
         baseUrl: GATEWAY_BASE,
-        body: { ...creds, tenant_id: chosenTenant.id, employee_code: code },
+        body: payload,
         skipAuth: true,
       });
       if (gw.token && gw.employee) {
@@ -181,7 +211,7 @@ export async function linkEmployee(
         return finishSingle(
           { token: gw.token, employee: gw.employee },
           t,
-          gw.matches?.map((m) => m.tenant) ?? [t]
+          gw.matches?.map((m) => m.tenant) ?? [t],
         );
       }
     } catch (err) {
@@ -193,10 +223,37 @@ export async function linkEmployee(
 
   const direct = await api<LoginResult>("/api/zma/auth/link", {
     baseUrl: chosenTenant.apiBase,
-    body: { ...creds, employee_code: code },
+    body: {
+      access_token,
+      employee_code: code,
+      ...(last4 ? { phone_last4: last4 } : {}),
+    },
     skipAuth: true,
   });
   return finishSingle(direct, chosenTenant);
+}
+
+/**
+ * Chính sách 6.5 Zalo Mini App — "Liên kết tài khoản" (SĐT Zalo) SAU KHI đã đăng nhập.
+ * Chỉ được kích hoạt khi người dùng chủ động bấm nút liên kết trong trang Cá nhân.
+ */
+export async function linkZaloPhoneAccount(): Promise<EmployeeProfile> {
+  const access_token = await zaloAccessToken();
+  const { token: phone_token } = await getPhoneNumber();
+  if (!phone_token) {
+    throw new Error("PHONE_DENIED");
+  }
+  const activeTenant = getActiveTenant() ?? DEFAULT_TENANTS[0];
+  const res = await api<{ employee: EmployeeProfile }>("/api/zma/auth/link-phone", {
+    baseUrl: GATEWAY_BASE,
+    body: {
+      access_token,
+      phone_token,
+      tenant_id: activeTenant.id,
+    },
+    skipAuth: true,
+  });
+  return res.employee;
 }
 
 export function logout() {

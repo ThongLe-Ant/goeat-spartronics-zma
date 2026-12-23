@@ -83,6 +83,16 @@ export function useBootstrap() {
   return boot;
 }
 
+export function useUpdateEmployee() {
+  const setBoot = useSetAtom(bootstrapAtom);
+  return useCallback(
+    (employee: Bootstrap["employee"]) => {
+      setBoot((cur) => (cur ? { ...cur, employee } : cur));
+    },
+    [setBoot],
+  );
+}
+
 export function useWeekMenu() {
   const [data, setData] = useAtom(weekMenuAtom);
   const [status, setStatus] = useAtom(weekStatusAtom);
