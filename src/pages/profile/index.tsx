@@ -11,7 +11,7 @@ import { useBootstrap, useResetSession, useUpdateEmployee, useWeekMenu } from "@
 import { usePickupCard } from "@/state/pickup";
 import { useI18n } from "@/i18n";
 import { API_MODE, TENANT, getActiveTenant, getSavedUserTenants } from "@/api/config";
-import { isLive, linkZaloPhoneAccount, logout, switchToTenant } from "@/api/auth";
+import { authErrorCode, isLive, linkZaloPhoneAccount, logout, switchToTenant } from "@/api/auth";
 import { staffGroupsFor, staffMenuFor } from "@/lib/staff-menu";
 
 export default function ProfilePage() {
@@ -45,11 +45,16 @@ export default function ProfilePage() {
       setLinkPhoneOpen(false);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
-      const code = e && typeof e === "object" ? (e as { code?: number }).code : undefined;
-      if (msg === "PHONE_DENIED" || code === -2002 || code === -2003 || code === -201 || code === -202 || code === -1401) {
+      const sdkCode = e && typeof e === "object" ? (e as { code?: number }).code : undefined;
+      const apiCode = authErrorCode(e);
+      if (msg === "PHONE_DENIED" || sdkCode === -2002 || sdkCode === -2003 || sdkCode === -201 || sdkCode === -202 || sdkCode === -1401) {
         toast(t("profile.linkAccountDenied"));
+      } else if (apiCode === "PHONE_MISMATCH") {
+        toast.error(t("auth.errPhoneMismatch"));
+      } else if (apiCode === "EMPLOYEE_NOT_FOUND") {
+        toast.error(t("auth.errNotFound"));
       } else {
-        toast.error(msg || t("auth.errorFallback"));
+        toast.error(t("auth.errorFallback"));
       }
     } finally {
       setLinkingPhone(false);
@@ -213,21 +218,22 @@ export default function ProfilePage() {
       </div>
 
       <div style={{ padding: "18px 16px calc(var(--safe-bottom) + 112px)" }}>
-        <Btn
-          full
-          variant="ghost"
-          icon={<I.logout size={17} style={{ color: "var(--danger-700)" }} />}
-          onClick={() => {
-            logout();
-            resetSession();
-            toast(t("profile.loggedOut"));
-            if (API_MODE === "live") window.location.reload();
-          }}
-          style={{ color: "var(--danger-700)" }}
-        >
-          {t("profile.logoutTitle")}
-        </Btn>
-        <div style={{ textAlign: "center", fontSize: 11.5, color: "var(--fg-4)", marginTop: 14 }}>
+        {API_MODE === "mock" && (
+          <Btn
+            full
+            variant="ghost"
+            icon={<I.logout size={17} style={{ color: "var(--danger-700)" }} />}
+            onClick={() => {
+              logout();
+              resetSession();
+              toast(t("profile.loggedOut"));
+            }}
+            style={{ color: "var(--danger-700)" }}
+          >
+            {t("profile.logoutTitle")}
+          </Btn>
+        )}
+        <div style={{ textAlign: "center", fontSize: 11.5, color: "var(--fg-4)", marginTop: API_MODE === "mock" ? 14 : 4 }}>
           GoEat · {tenantLabel} · {API_MODE === "mock" ? t("profile.modeMock") : t("profile.modeLive")}
         </div>
       </div>

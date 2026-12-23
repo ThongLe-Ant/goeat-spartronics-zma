@@ -318,6 +318,21 @@ export default function CanteenPage() {
     return rs;
   }, []);
 
+  const openOrderPayment = useCallback(
+    async (order: ZmaCanteenOrder) => {
+      if (order.payment_status === "pending" && order.payment_link?.qrCode) {
+        const rs = await launchZaloBankCheckout(order);
+        if (rs.opened) {
+          setSubTab("orders");
+          void pollStatus(order.id);
+          return;
+        }
+      }
+      setPayOrder(order);
+    },
+    [launchZaloBankCheckout],
+  );
+
   const handleCheckout = async () => {
     if (submitting || catStatus !== "ready" || cartLines.length === 0 || !pickupDate) return;
     setSubmitting(true);
@@ -337,11 +352,8 @@ export default function CanteenPage() {
       setNotes((prev) => ({ ...prev, [pickupDate]: "" }));
       setDrawerOpen(false);
       setOrders((prev) => [order, ...prev.filter((x) => x.id !== order.id)]);
-      setPayOrder(order);
       toast.success(`Đã tạo đơn ${order.order_code}`);
-      if (order.payment_status === "pending" && order.payment_link?.qrCode) {
-        void launchZaloBankCheckout(order);
-      }
+      await openOrderPayment(order);
     } catch (e: any) {
       toast.error(e?.message ?? "Không đặt được đơn căn-tin");
     } finally {
@@ -698,7 +710,7 @@ export default function CanteenPage() {
                 key={order.id}
                 order={order}
                 cancelling={cancellingId === order.id}
-                onOpenPay={() => setPayOrder(order)}
+                onOpenPay={() => void openOrderPayment(order)}
                 onOpenPickup={() => setPickupQrOrder(order)}
                 onCancel={() => setConfirmCancelOrder(order)}
               />
@@ -1020,7 +1032,7 @@ export default function CanteenPage() {
                   opacity: submitting ? 0.7 : 1,
                 }}
               >
-                {submitting ? "Đang tạo đơn…" : "Đặt & lấy mã chuyển khoản QR"}
+                {submitting ? "Đang tạo đơn…" : "Thanh toán"}
               </button>
             </div>
           </div>
@@ -1036,7 +1048,14 @@ export default function CanteenPage() {
           <div ref={detailPanel} role="dialog" aria-label={detailItem.name} className="ge-drawer" onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, background: "#ffffff", borderRadius: "24px 24px 0 0", maxHeight: "90dvh", overflowY: "auto" }}>
             <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 10", background: "var(--bg-soft)" }}>
               {detailItem.image_url ? (
-                <img src={detailItem.image_url} alt={detailItem.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                <img
+                  src={detailItem.image_url}
+                  alt={detailItem.name}
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                />
               ) : (
                 <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--fg-4)" }}>
                   <I.utensils size={42} />

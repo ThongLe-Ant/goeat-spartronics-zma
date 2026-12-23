@@ -235,6 +235,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
             alignItems: "center",
             justifyContent: "space-between",
             gap: 10,
+            paddingRight: 96,
           }}
         >
           <GoEatLogo size={42} />
@@ -566,7 +567,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                   textAlign: "center",
                 }}
               >
-                {t("auth.autoLoginNote")}
+                {t("auth.autoLoginNote")} {t("auth.consentNote")}
               </div>
             </>
           )}
