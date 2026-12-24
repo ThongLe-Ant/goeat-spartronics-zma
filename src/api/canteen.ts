@@ -46,19 +46,43 @@ export async function getMyCanteenOrders(): Promise<ZmaCanteenOrder[]> {
   return res.data;
 }
 
-/** Hủy đơn đặt trước căn-tin (còn hạn & chưa thanh toán). */
+/** Hủy đơn đặt trước căn-tin (còn hạn & chưa thanh toán), kèm đồng bộ Zalo Checkout SDK. */
 export async function cancelCanteenOrder(
-  orderId: number
+  orderId: number,
+  zaloOrderId?: string
 ): Promise<{ success: boolean; message: string }> {
   if (!live) return mockCancelCanteenOrder(orderId);
   const res = await api<{ message?: string; data: { success?: boolean; message?: string } }>(
     `/api/zma/canteen/orders/${orderId}/cancel`,
-    { method: "POST" }
+    {
+      method: "POST",
+      ...(zaloOrderId ? { body: { zalo_order_id: zaloOrderId } } : {}),
+    }
   );
   return {
     success: res.data?.success ?? true,
     message: res.data?.message ?? res.message ?? "Đã hủy đơn hàng",
   };
+}
+
+/**
+ * Lưu mã giao dịch `orderId` nhận từ `Payment.openCheckoutPopup` lên server ngay lập tức
+ * để backend tự động gọi `updateOrderStatus` khi đơn thanh toán, huỷ hoặc hết hạn
+ * (kể cả khi người dùng đóng Mini App sau khi chuyển sang app ngân hàng).
+ */
+export async function bindZaloCheckoutOrder(
+  orderId: number,
+  zaloOrderId: string
+): Promise<void> {
+  if (!live || !zaloOrderId.trim()) return;
+  try {
+    await api(`/api/zma/canteen/orders/${orderId}/zalo-order`, {
+      method: "POST",
+      body: { zalo_order_id: zaloOrderId.trim() },
+    });
+  } catch {
+    // Không làm gián đoạn luồng thanh toán; lần poll trạng thái kế tiếp sẽ gửi lại `?zalo_order_id=`.
+  }
 }
 
 /** Kiểm tra trạng thái thanh toán chuyển khoản QR của đơn căn-tin (kèm đồng bộ Zalo Checkout SDK). */

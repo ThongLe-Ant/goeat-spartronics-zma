@@ -14,6 +14,7 @@ import { I } from "@/components/icons";
 import { QRCode } from "@/components/qr-code";
 import { ErrorBlock, LoadingBlock } from "@/components/ordering/status";
 import {
+  bindZaloCheckoutOrder,
   cancelCanteenOrder,
   checkCanteenOrderStatus,
   createCanteenOrder,
@@ -306,6 +307,7 @@ export default function CanteenPage() {
     const rs = await openZaloBankCheckout(order);
     if (rs.zaloOrderId) {
       zaloOrderIds.current[order.id] = rs.zaloOrderId;
+      void bindZaloCheckoutOrder(order.id, rs.zaloOrderId);
     }
     if (rs.unsupported) {
       setCheckoutUnsupported(true);
@@ -392,16 +394,24 @@ export default function CanteenPage() {
     []
   );
 
-  // Tự kiểm tra trạng thái thanh toán khi modal QR đang mở & màn hình đang hiển thị
+  // Tự kiểm tra trạng thái thanh toán khi modal QR đang mở HOẶC đang có đơn chờ thanh toán ở tab Đơn của tôi
+  // (kể cả khi người dùng vừa quay lại Mini App từ app ngân hàng sau Zalo Checkout Popup).
+  const activePendingOrderId =
+    payOrder && payOrder.payment_status === "pending" && payOrder.status === "confirmed"
+      ? payOrder.id
+      : subTab === "orders"
+        ? (orders.find((o) => o.payment_status === "pending" && o.status === "confirmed")?.id ?? null)
+        : null;
+
   useEffect(() => {
-    if (!payOrder || payOrder.payment_status !== "pending" || payOrder.status !== "confirmed") return;
+    if (activePendingOrderId == null) return;
     let cancelled = false;
     const tick = () => {
       if (!cancelled && document.visibilityState === "visible") {
-        void pollStatus(payOrder.id, false);
+        void pollStatus(activePendingOrderId, false);
       }
     };
-    const timer = window.setInterval(tick, 3500);
+    const timer = window.setInterval(tick, 4000);
     const onVis = () => {
       if (document.visibilityState === "visible") tick();
     };
@@ -411,13 +421,13 @@ export default function CanteenPage() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [payOrder, pollStatus]);
+  }, [activePendingOrderId, pollStatus]);
 
   const handleCancelOrder = async (order: ZmaCanteenOrder) => {
     if (cancellingId != null) return;
     setCancellingId(order.id);
     try {
-      const res = await cancelCanteenOrder(order.id);
+      const res = await cancelCanteenOrder(order.id, zaloOrderIds.current[order.id]);
       toast.success(res.message);
       setOrders((prev) =>
         prev.map((o) => (o.id === order.id ? { ...o, status: "cancelled", payment_status: "cancelled" } : o))
