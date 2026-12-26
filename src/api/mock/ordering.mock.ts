@@ -217,7 +217,7 @@ const PREVIEW_PROFILES = {
       hidePrice: true,
       deadlineHours: DEADLINE_HOURS,
       futureHorizonDays: FUTURE_HORIZON_DAYS,
-      capabilities: { orderingMode: "opt_out_default" as const, canteen: true, qrPass: true, groupOrdering: false },
+      capabilities: { orderingMode: "opt_out_default" as const, canteen: false, qrPass: true, groupOrdering: false },
     },
     staff: { canScan: true, canKitchen: true, canManual: true, canProxy: true, canRegView: true, canRegEdit: true, canRegImport: true, canReport: true, canTempCard: true },
   },

@@ -112,12 +112,12 @@ export default function Footer() {
   const isQrActive = pathname === "/qr";
 
   // Cố định đối xứng 2 tab trái + [QR giữa] + 2 tab phải để giữ trọn hình khối U-Notch.
-  // - Spartronics (canteen=true): tab 4 là "Căn-tin"
+  // Mini App GoEat chỉ phục vụ đăng ký suất ăn ca nội bộ (miễn phí, không bán lẻ/thu tiền):
   // - HAFU (groupOrdering=true): tab 4 là "Báo cơm" theo nhóm/xưởng
-  // - ZAVN / NV không có căn-tin & không báo nhóm: tab 4 là "Lịch sử"
+  // - Spartronics / ZAVN: tab 4 là "Lịch sử" suất ăn
   const caps = boot?.config?.capabilities;
   const hasWeeklyMenu = caps?.weeklyMenu !== false;
-  const hasCanteen = caps ? caps.canteen : true;
+  const hasCanteen = false;
   const hasGroupOrder = caps ? caps.groupOrdering : false;
   const hasKitchenSummary = Boolean(caps?.kitchenSummary);
 
